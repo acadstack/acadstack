@@ -229,19 +229,26 @@ def setup_db_with_demo_data(config):
         (M.AcademicCalendar.event_code == "SESSION_S")
         & (M.AcademicCalendar.event_value <= C.DT.now().date().isoformat())) \
         .order_by(M.AcademicCalendar.event_value.desc()).first().acad_session
-    # Keep course registration open around today, so demo students can enrol.
-    today = C.DT.now().date()
-    for evt, day in (("COURSE_REG_S", today - timedelta(days=7)),
-                     ("COURSE_REG_E", today + timedelta(days=14))):
-        M.AcademicCalendar.update(event_value=day.isoformat()).where(
-            (M.AcademicCalendar.acad_session == open_sess)
-            & (M.AcademicCalendar.event_code == evt)).execute()
+    _open_registration(open_sess, C.DT.now().date())
     for acs in ACAD_SESS[:ACAD_SESS.index(open_sess) + 1]:
         _create_offerings(acs, open_sess)
         # Generate grades data
         R.__process_credits_gen_request(acs)
 
     print("Done adding demo data.")
+
+
+def _open_registration(acad_session, today):
+    """Keeps course pre-registration of the session open around today, so demo
+    students can enrol. Add/drop and withdrawal follow it, as the calendar's
+    ordering rules require (api_common.CALENDAR_DATE_ORDER)."""
+    windows = {"COURSE_REG": (-7, 14), "ADD_DROP": (15, 21), "WITHDRAW": (22, 28)}
+    for evt, (start, end) in windows.items():
+        for suffix, days in (("_S", start), ("_E", end)):
+            M.AcademicCalendar.update(
+                event_value=(today + timedelta(days=days)).isoformat()).where(
+                (M.AcademicCalendar.acad_session == acad_session)
+                & (M.AcademicCalendar.event_code == evt + suffix)).execute()
 
 
 def setup_prod_db(config):

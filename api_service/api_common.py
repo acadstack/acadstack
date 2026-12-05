@@ -189,6 +189,7 @@ def static_data_dict():
     sd["EnrolTypes"] = [e for e in sd["EnrolTypes"] if e["id"] not in hidden]
     sd["AcademicSessions"] = acs
     sd["CreditStructure"] = ST.get("credit_structure").split("-")
+    sd["CalendarDateOrder"] = CALENDAR_DATE_ORDER
     sd["CourseGrades"] = [{"id": "", "value": "-Select-"}] + [
         {"id": g, "value": g} for g in valid_grades()]
     for v in DB_VOCABS:
@@ -204,6 +205,19 @@ def static_data_dict():
          "roster": sorted(p.split(".", 1)[1] for p in P.perms_of(r.code) if p.startswith("roster."))}
         for r in M.Role.select().order_by(M.Role.id)]
     return sd
+
+
+# Pairs of calendar dates where the first may not fall after the second.
+# dates_save enforces them; Academic Events shows them as you type.
+CALENDAR_DATE_ORDER = [
+    ("COURSE_REG_S", "ADD_DROP_S"),
+    ("ADD_DROP_S", "WITHDRAW_S"),
+    ("CLASSES_S", "MINOR_EXAM_S"),
+    ("MINOR_EXAM_E", "MAJOR_EXAM_S"),
+    ("FEEDBACK_MID_S", "SHOW_MIDSEM_FB_S"),
+    ("FEEDBACK_S", "SHOW_ENDSEM_FB_S"),
+    ("GRADE_SUB_E", "RESULT_DECLARATION"),
+]
 
 
 def calendar_event_labels():

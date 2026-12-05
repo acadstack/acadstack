@@ -281,7 +281,7 @@ async def test_label_overrides_and_hidden_enrol_types_apply_to_static_data(clien
     await auth.login("u")
     sd = (await (await client.get("/acadstack/get_static_data")).get_json())["body"]
     assert {"id": "ENRO", "value": "Registered"} in sd["EnrolStatuses"]
-    assert {"id": "ADD_DROP", "value": "Late registration"} in sd["WorkflowEvents"]
+    assert {e["id"]: e["value"] for e in sd["WorkflowEvents"]}["ADD_DROP"] == "Late registration"
     assert [e["id"] for e in sd["EnrolTypes"]] == ["", "A", "C"]
 
 

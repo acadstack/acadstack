@@ -114,22 +114,30 @@ def _session_name_error(name):
     return None
 
 
-# Pairs of calendar dates where the first may not fall after the second
-_DATE_ORDER = [
-    ("COURSE_REG_S", "ADD_DROP_S"),
-    ("ADD_DROP_S", "WITHDRAW_S"),
-    ("CLASSES_S", "MINOR_EXAM_S"),
-    ("MINOR_EXAM_E", "MAJOR_EXAM_S"),
-    ("FEEDBACK_MID_S", "SHOW_MIDSEM_FB_S"),
-    ("FEEDBACK_S", "SHOW_ENDSEM_FB_S"),
-    ("GRADE_SUB_E", "RESULT_DECLARATION"),
-]
+# Workflow events a session may mark as not held: all but the session itself
+# and its closing, which only closing the session sets.
+def _skippable_events():
+    return {e["id"] for e in C.static_data_json()["WorkflowEvents"]} - {"SESSION", "SESSION_CLOSED"}
+
+
+def _not_held_error(not_held, dates, labels):
+    """Why the session can't mark these events as not held, given the dates
+    ({event_code: ISO date}) it will have after the save; None if it can."""
+    if type(not_held) is not list or not all(type(c) is str for c in not_held):
+        return "not_held must be a list of event codes."
+    unknown = sorted(set(not_held) - _skippable_events())
+    if unknown:
+        return f"These events cannot be marked not held: {', '.join(unknown)}."
+    dated = [labels[c] for c in sorted(set(not_held)) if {c, f"{c}_S", f"{c}_E"} & set(dates)]
+    if dated:
+        return f"Events marked not held cannot have dates: {', '.join(dated)}. Nothing was saved."
+    return None
 
 
 def _date_order_errors(dates, labels):
     """The broken ordering rules among the session's dates ({event_code: ISO
-    date}): an event's start after its end, or a pair of _DATE_ORDER."""
-    pairs = [(f"{c}_S", f"{c}_E") for c in labels] + _DATE_ORDER
+    date}): an event's start after its end, or a pair of CALENDAR_DATE_ORDER."""
+    pairs = [(f"{c}_S", f"{c}_E") for c in labels] + apiVC.CALENDAR_DATE_ORDER
     return [f"{apiVC.calendar_entry_label(a, labels)} must not be after "
             f"{apiVC.calendar_entry_label(b, labels).lower()}"
             for a, b in pairs if dates.get(a) and dates.get(b) and dates[a] > dates[b]]
@@ -176,15 +184,24 @@ async def dates_save():
         dates = {r.event_code: r.event_value for r in M.AcademicCalendar.select().where(
             M.AcademicCalendar.acad_session == session) if r.event_code not in cleared}
         dates.update({k: v for k, v in eventdates.items() if k not in cleared})
-        broken = _date_order_errors(dates, apiVC.calendar_event_labels())
+        labels = apiVC.calendar_event_labels()
+        broken = _date_order_errors(dates, labels)
         if broken:
             return apiVC.error_json(f"{'; '.join(broken)}. Nothing was saved.")
+        # Leaving not_held out keeps what the session has.
+        not_held = fd["not_held"] if "not_held" in fd else (acs.not_held_events if acs else [])
+        bad_not_held = _not_held_error(not_held, dates, labels)
+        if bad_not_held:
+            return apiVC.error_json(bad_not_held)
+        not_held = sorted(set(not_held))
         with M.db.atomic():
             if not acs:
                 apiVC.save_entity(M.AcademicSession(
-                    code=session, is_additional=bool(fd.get("is_additional"))))
-            elif "is_additional" in fd:
-                acs.is_additional = bool(fd["is_additional"])
+                    code=session, is_additional=bool(fd.get("is_additional")),
+                    not_held_events=not_held))
+            elif "is_additional" in fd or "not_held" in fd:
+                acs.is_additional = bool(fd.get("is_additional", acs.is_additional))
+                acs.not_held_events = not_held
                 apiVC.update_entity(M.AcademicSession, acs)
             ac = M.AcademicCalendar()
             for x in eventdates:
@@ -225,6 +242,7 @@ async def dates_search():
             obj["session"] = res[0].acad_session
             acs = M.AcademicSession.get_or_none(M.AcademicSession.code == obj["session"])
             obj["is_additional"] = bool(acs and acs.is_additional)
+            obj["not_held"] = acs.not_held_events if acs else []
             return apiVC.ok_json(obj)
         else:
             return apiVC.error_json(f"No data for {fd.get("session")} session.")

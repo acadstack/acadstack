@@ -32,7 +32,8 @@ CREATE TABLE public.academicsession (
     upd_ts timestamp without time zone NOT NULL,
     txn_login_id character varying(40),
     code character varying(30) NOT NULL,
-    is_additional boolean NOT NULL
+    is_additional boolean NOT NULL,
+    not_held_events jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 CREATE SEQUENCE public.academicsession_id_seq

@@ -93,6 +93,8 @@ class AcademicSession(BaseModel):
     are never picked as the current session."""
     code = ORM.CharField(max_length=30, unique=True)
     is_additional = ORM.BooleanField(default=False)
+    # Codes of the workflow events this session does not hold; they have no dates.
+    not_held_events = BinaryJSONField(default=list)
 
 
 class AcademicCalendar(BaseModel):

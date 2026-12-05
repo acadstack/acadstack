@@ -116,8 +116,9 @@ acts on.
 </template>
 
 <script>
-// Workflow lists whose labels are not editable here.
-const NOT_LABELLED = ["AcademicSessions", "UserRoles", "CourseGrades"];
+// Static data that is not a list of labelled codes, or whose labels are edited elsewhere.
+const NOT_LABELLED = ["AcademicSessions", "UserRoles", "CourseGrades", "CreditStructure",
+  "CalendarDateOrder"];
 
 export default {
   name: "ManageStaticData",
