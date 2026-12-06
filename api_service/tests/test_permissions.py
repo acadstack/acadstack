@@ -50,6 +50,7 @@ ROLE_CHECKS = {
     "credits_earned_report": LOGIN,
     "dates_save": ['ACA', 'DEA', 'SUP'],
     "dates_search": LOGIN,
+    "sessions_list": LOGIN,
     "dc_details": LOGIN,
     "dc_save": ['ACA', 'DEA', 'FAC', 'HOD'],
     "dc_search": LOGIN,
