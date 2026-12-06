@@ -264,3 +264,48 @@ def test_static_data_has_the_date_order_rules_and_event_groups(db):
     sd = apiVC.static_data_dict()
     assert sd["CalendarDateOrder"] == apiVC.CALENDAR_DATE_ORDER
     assert all(e.get("group") for e in sd["WorkflowEvents"])
+
+
+# ---- the session list of Academic Events ----
+
+async def test_sessions_list_has_every_session_newest_first_with_status(client, auth):
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    await _save_session(client, "Old 2026", _days(-300), _days(-200))
+    await _save_session(client, "Fall 2027", _days(-30), _days(60))
+    await _save_session(client, "Spring 28", _days(90), _days(200))
+    await _save_session(client, "Summer 27", _days(-10), _days(20), is_additional=True)
+    await _save_session(client, "Shut 2026", _days(-500), _days(-400))
+    M.AcademicCalendar.create(acad_session="Shut 2026", event_code="SESSION_CLOSED",
+                              event_value=_days(-390))
+    M.AcademicSession.create(code="Empty 29")
+
+    res = await client.get("/acadstack/sessions_list")
+    rows = (await res.get_json())["body"]
+    assert [r["session"] for r in rows] == [
+        "Spring 28", "Summer 27", "Fall 2027", "Old 2026", "Shut 2026", "Empty 29"]
+    by_name = {r["session"]: r for r in rows}
+    assert {n: r["status"] for n, r in by_name.items()} == {
+        "Spring 28": "Upcoming", "Fall 2027": "Current", "Summer 27": "Current",
+        "Old 2026": "Past", "Shut 2026": "Closed", "Empty 29": ""}
+    assert by_name["Summer 27"]["is_additional"] and not by_name["Fall 2027"]["is_additional"]
+    assert by_name["Shut 2026"]["closed"] == _days(-390)
+    assert by_name["Fall 2027"]["start"] == _days(-30) and by_name["Fall 2027"]["end"] == _days(60)
+
+
+async def test_sessions_list_needs_a_login(client):
+    res = await client.get("/acadstack/sessions_list")
+    assert (await res.get_json())["status"] == "ERROR"
+
+
+async def test_a_session_without_dates_opens_with_an_empty_form(client, auth):
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    M.AcademicSession.create(code="Empty 29", is_additional=True)
+    res = await client.post("/acadstack/dates_search", json={"session": "Empty 29"})
+    body = await res.get_json()
+    assert body["status"] == "OK"
+    assert body["body"] == {"session": "Empty 29", "eventDates": {},
+                            "is_additional": True, "not_held": []}
+    res = await client.post("/acadstack/dates_search", json={"session": "Nothing"})
+    assert (await res.get_json())["status"] == "ERROR"

@@ -185,23 +185,23 @@ A newly saved `help_email`, `terms_url` or `guide_url` appears on the Help and l
 
 *University → Academic Events*
 
-An **academic session** is a term, such as "Fall2026", with its calendar. Sessions are created here, by entering their dates. There is no separate "add session" screen.
+An **academic session** is a term, such as "Fall2026", with its calendar. The screen opens on the list of **Academic Sessions**, newest first, with each session's type, start and end dates and status (Upcoming, Current, Past or Closed). From the list you can open a session, create a new one with **New session**, or close one. You can filter the list by name, and hide closed sessions.
 
 ### Creating a session
 
-1. In **Event dates for academic session**, type the session's name: any text of up to 30 characters in your university's own style, for example `Fall2026`, `2026-I` or `Monsoon 2026-27`. The application orders sessions by their dates, never by their names.
+1. Press **New session** on the list, then type the **Session name**: any text of up to 30 characters in your university's own style, for example `Fall2026`, `2026-I` or `Monsoon 2026-27`. The application orders sessions by their dates, never by their names.
 2. Tick **Additional session** if the term runs alongside the regular ones, such as a summer term. Leave it unticked for regular sessions.
 3. Enter the dates of each event in the list (below). The events are grouped by phase: Session, Registration, Teaching and exams, Feedback, Grades and results, and your own University events. Every built-in event, marked **\***, needs its dates unless you tick **Not held** on it. Tick it for an event this session doesn't have, such as mid-semester feedback. Its dates are then cleared, and the screen says what follows (for example "Students cannot withdraw from courses"; see the table below). Your own University events are always optional.
-4. Press **Save** and confirm.
+4. Press **Create session** and confirm. The session then opens on its own page, and appears in the list. **Cancel** returns to the list without creating anything.
 
-To save typing, choose a session in **Copy dates from** and press **Copy into the form**, once you have entered this session's start date. Every date of that session, and its Not held ticks, are copied and moved by the gap between the two start dates. A session end date you have already entered is kept. Check the dates, then save; nothing is saved until you do.
+To save typing, choose a session in **Fill the dates from another session** and press **Fill dates**, once you have entered this session's start date. Every date of that session, and its Not held ticks, are copied and moved by the gap between the two start dates. A session end date you have already entered is kept. Check the dates, then save; nothing is saved until you do.
 
 The date pickers open within the session's dates.
 
 Rules the screen enforces:
 
 - A new session needs its **Academic session** start and end dates, because the application orders sessions and chooses the current one by them.
-- A date outside the session's start and end dates is allowed, but its row warns "Outside the session", and **Save** lists those dates and asks you to confirm. A **Result declaration** after the session ends is not flagged. To enter such a date, type it, because the picker greys out days outside the session.
+- A date outside the session's start and end dates is allowed, but its row warns "Outside the session", and saving lists those dates and asks you to confirm. A **Result declaration** after the session ends is not flagged. To enter such a date, type it, because the picker greys out days outside the session.
 - An event marked **Not held** cannot have dates.
 - Each event's start may not be after its end, and the events must come in this order (each date on or after the one before it):
   - **Course pre-registration** start, then **Course add/drop** start, then **Course withdrawal** start;
@@ -212,7 +212,7 @@ Rules the screen enforces:
   A date that breaks a rule is reported on its row as you type, for example "Grades submission ends must not be after result declaration", and the screen does not save until you fix it. The server checks the same rules against the dates the session will have after the save, including those you didn't change.
 - The session name is permanent, at most 30 characters, and cannot contain `/ \ ? # %` or be just `-`, because it goes into web addresses and file names.
 
-To change a session later, choose it in **Load for session** at the top, edit the dates and save. The pickers elsewhere in the application offer the current session and the next two; to load an older one, tick **Other** and type its name.
+To change a session later, click its name in the list, edit the dates and press **Save changes**. **Back** returns to the list, and asks first if you have unsaved changes. The list shows every session, including older ones. The pickers elsewhere in the application offer only the current session and the next two; to choose an older one there, tick **Other** and type its name. A user who may only view the calendar can open a session to look at its dates, and sees no **New session** button.
 
 ### What each event does
 
@@ -242,7 +242,7 @@ Any events you added under *Lists → CalendarEvents* appear below these as opti
 
 ### Closing a session
 
-When a session is over and all its grades are in, press **Close session**. This freezes the credits of its enrolments, so that later changes to courses do not change transcripts. After that, a grade change needs a reason, and the grading scheme cannot be changed in a way that alters the session's results (see [Grading Scheme](#6-grading-scheme)). **It cannot be undone.**
+When a session is over and all its grades are in, press **Close** on its row in the list (the **Actions** column shows only for users with the `sessions.close` permission), or **Close session** in the *Close this session* box at the bottom of its page. A closed session opens read-only. This freezes the credits of its enrolments, so that later changes to courses do not change transcripts. After that, a grade change needs a reason, and the grading scheme cannot be changed in a way that alters the session's results (see [Grading Scheme](#6-grading-scheme)). **It cannot be undone.**
 
 A session cannot be closed while an offering is still enrolling or running, or while grades are pending. The message names the courses. You need the `sessions.close` permission.
 
