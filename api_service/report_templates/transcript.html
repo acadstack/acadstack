@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+{# The transcript: every semester's courses, each once. The space at the top is
+   left blank for the institute's letterhead; an institute may supply its own
+   copy of this file in the report_templates folder of the upload folder. #}
+{% autoescape true %}
+{% macro num(x) %}{{ "%g" | format(x) }}{% endmacro %}
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Transcript</title>
+    <style>
+        body { font-family: Cambria, Georgia, "Times New Roman", serif; font-size: 13px;
+               font-variant-numeric: lining-nums; line-height: 1.15; margin: 22mm 14mm 0 14mm; }
+        table.head { margin: 0; font-weight: normal; font-size: 16px; line-height: 1.4; }
+        table.head td { border: none; padding: 0; text-align: left; vertical-align: bottom; }
+        .photo { width: 30mm; height: 40mm; border: 1px solid #000; object-fit: cover; }
+        table { width: 100%; border-collapse: collapse; font-weight: bold; margin-top: 6px; }
+        th, td { border-left: 1.5px solid #000; border-right: 1.5px solid #000;
+                 padding: 1px 6px; text-align: center; }
+        th, tr.first td { border-top: 1.5px solid #000; }
+        th { border-bottom: 1.5px solid #000; }
+        table.courses { border-bottom: 1.5px solid #000; }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
+        td.subject { text-align: left; }
+        td.passed { text-align: left; white-space: nowrap; }
+        table.summary { margin-top: 0; page-break-inside: avoid; }
+        table.summary td { border: 1.5px solid #000; border-top: none; padding: 4px 6px; }
+        table.summary td.subject { white-space: nowrap; }
+    </style>
+</head>
+<body>
+    <table class="head">
+        <tr><td>
+            Student Name : <b>{{ name | upper }}</b><br>
+            Roll No : <b>{{ entry_no | upper }}</b><br>
+            Degree : <b>{{ printed_name | upper }}{% if specialisation %} ({{ specialisation | upper }}){% endif %}
+                {% if enrol_type != "C" and deg_type_spec and deg_type_spec != "-SELECT-" %}
+                    &ndash; {{ deg_type_spec }}{% endif %}</b><br>
+            Branch : <b>{{ dept_name | upper }}</b>
+        </td>
+        <td style="text-align: right">{% if photo %}<img class="photo" src="{{ photo }}" alt="">{% endif %}</td></tr>
+    </table>
+
+    <table class="courses">
+        <thead>
+            <tr><th style="width: 5%">SEM</th><th style="width: 9%">CODE</th><th>SUBJECT</th>
+                <th style="width: 8%">CREDIT</th><th style="width: 8%">GRADE</th>
+                <th style="width: 16%">PASSED IN</th></tr>
+        </thead>
+        <tbody>
+        {% for s in semesters %}
+            {% for c in s.courses %}
+            <tr{% if loop.first %} class="first"{% endif %}>
+                <td>{% if loop.first %}{{ s.roman }}{% endif %}</td>
+                <td>{{ c.code | upper }}{% if c.starred %}*{% endif %}</td>
+                <td class="subject">{{ c.title }}</td>
+                <td>{{ num(c.credit) }}</td>
+                <td>{{ c.grade }}</td>
+                <td class="passed">{{ c.passed_in }}</td>
+            </tr>
+            {% endfor %}
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <table class="summary">
+        <tr><td style="width: 10%">SEMESTER</td>
+            {% for s in semesters %}<td>{{ s.roman }}</td>{% endfor %}
+            <td class="subject" style="width: 26%">CGPA : {{ "%.2f" | format(cgpa) }}</td></tr>
+        <tr><td>SGPA</td>
+            {% for s in semesters %}<td>{{ "%.2f" | format(s.sgpa) }}</td>{% endfor %}
+            <td class="subject">{% if passed_in %}Passed in : {{ passed_in }}{% endif %}</td></tr>
+    </table>
+</body>
+</html>
+{% endautoescape %}

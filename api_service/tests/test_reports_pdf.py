@@ -21,3 +21,13 @@ async def test_semester_grade_sheet_pdf(client, auth):
     assert res.status_code == 200
     data = await res.get_data()
     assert data.startswith(b"%PDF")
+
+
+async def test_transcript_pdf(client, auth, grading_schemes):
+    stu = make_user("stu", role="STU", org_id="2023CSB1001", degree="BTE",
+                    year_of_entry="2023")
+    enrol(stu, make_offering(acad_session="2024-I", status="F"), grade="A")
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    res = await client.get("/acadstack/download_transcript/2023CSB1001/C")
+    assert (await res.get_data()).startswith(b"%PDF")

@@ -60,7 +60,6 @@ ROLE_CHECKS = {
     "download_catwise_earned_credits": LOGIN,
     # Was credits.reports, open to every role but STU; now the report's own permission
     "download_cgpa_sgpa": ['ACA', 'DEA', 'GUE'],
-    "download_consolidated_grade_sheet": ['ACA', 'DEA', 'SUP'],
     "download_course_enrollments": LOGIN,
     "download_course_enrolments": LOGIN,
     "download_course_wise_faculty_score": ['ACA', 'DEA'],
@@ -196,6 +195,9 @@ NEW_ROUTES = {"get_permissions": ["SUP"], "save_role_permissions": ["SUP"],
               # students.academics passes the gate; the body then needs grades.reports,
               # or the student's own sheet
               "download_sem_grade": LOGIN,
+              # The same for the transcript, which replaced the consolidated grade
+              # sheet (grades.reports: ACA, DEA, SUP)
+              "download_transcript": LOGIN,
               # users.edit at any scope passes the gate; the body then needs users.edit:any
               "admin_gen_prk": LOGIN,
               # no permission: the body requires a logged-in user

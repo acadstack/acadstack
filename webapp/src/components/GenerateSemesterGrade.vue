@@ -54,7 +54,7 @@
                 <tr><td>Name :</td><td>{{ sem_grades["name"] }}</td></tr>
                 <tr><td>Entry Number :</td><td>{{ sem_grades["entry_no"] }}</td></tr>
                 <tr><td>Programme :</td><td>{{ sem_grades["degree"] }} {{ sem_grades["dept_name"] }}<p v-if="printType !== 'C' && sem_grades['deg_type_spec']!='-SELECT-'"><span>{{ sem_grades["deg_type_spec"] }}</span></p></td></tr>
-                <tr><td>Semester :</td><td>{{ sem_grades["last_acad_session"] }}</td></tr> 
+                <tr><td>Semester :</td><td>{{ sem_grades["roman"] }} ({{ sem_grades["last_acad_session"] }}), year {{ sem_grades["year_roman"] }}</td></tr>
                </tbody>
             </table> 
            </div>
@@ -65,23 +65,28 @@
                 <th>Course Title</th>
                 <th>Credits</th>
                 <th>Grade</th>
+                <th>Passed in</th>
              </tr>
             </thead>
             <tbody>
           <tr v-for="(c) in sem_grades['courses']" :key="c.id">
                 <td>{{ c.code.toUpperCase()}}</td>
-                <td>{{ c.title.toUpperCase()}}</td>
-                <td>{{ c.ltp.split("-").pop().replace(/\.00$/,'') }}</td>
+                <td>{{ c.title.toUpperCase()}}{{ c.starred ? "*" : "" }}</td>
+                <td>{{ c.credit }}</td>
                 <td>{{ c.grade.toUpperCase() }}</td>
+                <td>{{ c.passed_in }}</td>
                 </tr>
                 </tbody>
       </table>         
  
       <div class="card-body">
         <p v-if="sem_grades.length == 0"><b>Nothing to show yet!</b></p>
+        <div class="col-md-6">REGISTERED CREDITS: {{ sem_grades["creg"] }}</div>
         <div class="col-md-6">EARNED CREDITS (EC): {{ sem_grades["ec"] }}</div>
+        <div class="col-md-6">EARNED GRADE POINTS: {{ sem_grades["pts"] }}</div>
         <div class="col-md-6">SEMETER GRADE POINT AVERAGE (SGPA): {{ sem_grades["sgpa"] }}</div>
         <div class="col-md-6">CUMULATIVE EARNED CREDITS (CEC): {{ sem_grades["cec"] }}</div>
+        <div class="col-md-6">CUMULATIVE EARNED GRADE POINTS: {{ sem_grades["cum_pts"] }}</div>
         <div class="col-md-6">CUMULATIVE GRADE POINT AVERAGE (CGPA): {{ sem_grades["cgpa"] }}</div>
       </div>
        <table>

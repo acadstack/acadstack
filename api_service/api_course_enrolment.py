@@ -355,8 +355,12 @@ def get_student_courses_perf_filtered(stu, include_attendance,
     # sessions' CGPA; only its own grades and figures are hidden.
     held = result_holds(stu) if held is None else held
     fb_pending = feedback_pending_sessions(stu) if fb_pending is None else fb_pending
+    additional = {r.code for r in DB.AcademicSession.select(DB.AcademicSession.code).where(
+        (DB.AcademicSession.code << acad_sessions) & (DB.AcademicSession.is_additional == True))}
     for ad in acad_sessions:
         sess = enrol_data[ad]
+        # Additional sessions (summer terms, re-exams, ...) have no grade card
+        sess["is_additional"] = ad in additional
         sess["withheld"] = ad in held
         sess["feedback_pending"] = ad in fb_pending
         if sess["withheld"] and not hide_undeclared:
