@@ -367,3 +367,20 @@ def test_demo_data_stores_the_codes_the_app_reads(db):
     codes = {r.event_code for r in M.AcademicCalendar.select()}
     assert {"RESULT_DECLARATION", "SHOW_ENDSEM_FB_S", "GRADE_SUB_E"} <= codes
     assert not {"RESULT_DECLARATION_S", "RESULT_DECLARATION_E", "SHOW_ENDSEM_FB_E"} & codes
+
+
+def test_demo_calendar_keeps_the_ordering_rules_with_registration_open(db):
+    import api_common as apiVC
+    import api_wflow
+    import demo_data
+    import validation_checks as VAL
+    demo_data._create_acad_sessions()
+    open_sess = f"{demo_data.ACAD_YEARS[-1]}-I"
+    demo_data._open_registration(open_sess, date.today())
+    labels = apiVC.calendar_event_labels()
+    for acs in {r.acad_session for r in M.AcademicCalendar.select()}:
+        dates = {r.event_code: r.event_value for r in
+                 M.AcademicCalendar.select().where(M.AcademicCalendar.acad_session == acs)}
+        assert api_wflow._date_order_errors(dates, labels) == [], acs
+    assert VAL.is_course_add_drop_open(open_sess)
+

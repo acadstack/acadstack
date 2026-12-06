@@ -191,20 +191,25 @@ An **academic session** is a term, such as "Fall2026", with its calendar. Sessio
 
 1. In **Event dates for academic session**, type the session's name: any text of up to 30 characters in your university's own style, for example `Fall2026`, `2026-I` or `Monsoon 2026-27`. The application orders sessions by their dates, never by their names.
 2. Tick **Additional session** if the term runs alongside the regular ones, such as a summer term. Leave it unticked for regular sessions.
-3. Enter a start and end date for each event in the list (below). Every event except the optional ones must have its dates.
+3. Enter the dates of each event in the list (below). The events are grouped by phase: Session, Registration, Teaching and exams, Feedback, Grades and results, and your own University events. Every built-in event, marked **\***, needs its dates unless you tick **Not held** on it. Tick it for an event this session doesn't have, such as mid-semester feedback. Its dates are then cleared, and the screen says what follows (for example "Students cannot withdraw from courses"; see the table below). Your own University events are always optional.
 4. Press **Save** and confirm.
+
+To save typing, choose a session in **Copy dates from** and press **Copy into the form**, once you have entered this session's start date. Every date of that session, and its Not held ticks, are copied and moved by the gap between the two start dates. A session end date you have already entered is kept. Check the dates, then save; nothing is saved until you do.
+
+The date pickers open within the session's dates.
 
 Rules the screen enforces:
 
 - A new session needs its **Academic session** start and end dates, because the application orders sessions and chooses the current one by them.
-- Every other date must fall between the session's start and end dates. The exception is **Result declaration**, which may be later. Otherwise you get "Please ensure that all dates are within the academic session start and end dates!"
+- A date outside the session's start and end dates is allowed, but its row warns "Outside the session", and **Save** lists those dates and asks you to confirm. A **Result declaration** after the session ends is not flagged. To enter such a date, type it, because the picker greys out days outside the session.
+- An event marked **Not held** cannot have dates.
 - Each event's start may not be after its end, and the events must come in this order (each date on or after the one before it):
   - **Course pre-registration** start, then **Course add/drop** start, then **Course withdrawal** start;
   - **Classes** start, then **Mid sem exams** start; **Mid sem exams** end, then **End sem exams** start;
   - **Midsem course feedback** start, then **Show feedback (midsem)**; **Course feedback** start, then **Show feedback (endsem)**;
   - **Grades submission** end, then **Result declaration**. So instructors cannot upload grades after the results are declared.
 
-  A date that breaks a rule is reported, for example "Grades submission ends must not be after result declaration", and nothing is saved. The rules apply to the dates the session will have after the save, including those you didn't change.
+  A date that breaks a rule is reported on its row as you type, for example "Grades submission ends must not be after result declaration", and the screen does not save until you fix it. The server checks the same rules against the dates the session will have after the save, including those you didn't change.
 - The session name is permanent, at most 30 characters, and cannot contain `/ \ ? # %` or be just `-`, because it goes into web addresses and file names.
 
 To change a session later, choose it in **Load for session** at the top, edit the dates and save. The pickers elsewhere in the application offer the current session and the next two; to load an older one, tick **Other** and type its name.
@@ -212,6 +217,8 @@ To change a session later, choose it in **Load for session** at the top, edit th
 ### What each event does
 
 The event names can be relabelled on the **Workflow labels** tab of *Lists*. Their meaning stays the same.
+
+An event with no dates, or marked **Not held**, does not happen: what the table says it opens stays closed. The exception is **Result declaration**: without it, students see their grades as soon as they are entered.
 
 | Event | What it does |
 |---|---|

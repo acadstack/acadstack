@@ -197,3 +197,70 @@ async def test_closed_session_dates_cannot_change(client, auth):
     start = M.AcademicCalendar.get((M.AcademicCalendar.acad_session == "Fall 2027") &
                                    (M.AcademicCalendar.event_code == "SESSION_S"))
     assert start.event_value == _days(-90)
+
+
+# ---- events a session does not hold ----
+
+async def _dates_of(client, session):
+    res = await client.post("/acadstack/dates_search", json={"session": session})
+    return (await res.get_json())["body"]
+
+
+async def test_not_held_events_are_saved_returned_and_kept(client, auth):
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    body = await _save_session(client, "Fall 2027", _days(0), _days(90),
+                               not_held=["WITHDRAW", "FEEDBACK_MID"])
+    assert body["status"] == "OK"
+    assert (await _dates_of(client, "Fall 2027"))["not_held"] == ["FEEDBACK_MID", "WITHDRAW"]
+
+    # Leaving not_held out keeps it; an empty list clears it.
+    await _save_session(client, "Fall 2027", _days(0), _days(91))
+    assert M.AcademicSession.get(M.AcademicSession.code == "Fall 2027").not_held_events \
+        == ["FEEDBACK_MID", "WITHDRAW"]
+    await _save_session(client, "Fall 2027", _days(0), _days(91), not_held=[])
+    assert (await _dates_of(client, "Fall 2027"))["not_held"] == []
+
+
+@pytest.mark.parametrize("not_held", [["SESSION"], ["SESSION_CLOSED"], ["CONVOCATION"],
+                                      ["FOO"], "WITHDRAW", [1]])
+async def test_only_workflow_events_can_be_not_held(client, auth, not_held):
+    M.VocabItem.create(vocab="CalendarEvents", code="CONVOCATION", label="Convocation")
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    body = await _save_session(client, "Fall 2027", _days(0), _days(90), not_held=not_held)
+    assert body["status"] == "ERROR"
+    assert not M.AcademicSession.select().exists()
+
+
+async def test_a_not_held_event_cannot_have_dates(client, auth):
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    dates = {"SESSION_S": _days(0), "SESSION_E": _days(90),
+             "WITHDRAW_S": _days(10), "WITHDRAW_E": _days(20), "RESULT_DECLARATION": _days(100)}
+    res = await client.post("/acadstack/dates_save", json={
+        "session": "Fall 2027", "eventDates": dates, "not_held": ["WITHDRAW"]})
+    body = await res.get_json()
+    assert body["status"] == "ERROR" and "Course withdrawal" in body["body"]
+    assert not M.AcademicCalendar.select().exists()
+
+    # Dates saved earlier count too ...
+    await client.post("/acadstack/dates_save", json={"session": "Fall 2027", "eventDates": dates})
+    body = await _save_session(client, "Fall 2027", _days(0), _days(90),
+                               not_held=["RESULT_DECLARATION"])
+    assert body["status"] == "ERROR" and "Result declaration" in body["body"]
+
+    # ... unless the same save clears them.
+    res = await client.post("/acadstack/dates_save", json={
+        "session": "Fall 2027", "eventDates": {"WITHDRAW_S": "", "WITHDRAW_E": ""},
+        "not_held": ["WITHDRAW"]})
+    assert (await res.get_json())["status"] == "OK"
+    assert not VAL.is_course_withdraw_open("Fall 2027")
+    assert {r.event_code for r in M.AcademicCalendar.select()} == \
+        {"SESSION_S", "SESSION_E", "RESULT_DECLARATION"}
+
+
+def test_static_data_has_the_date_order_rules_and_event_groups(db):
+    sd = apiVC.static_data_dict()
+    assert sd["CalendarDateOrder"] == apiVC.CALENDAR_DATE_ORDER
+    assert all(e.get("group") for e in sd["WorkflowEvents"])

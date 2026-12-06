@@ -1,9 +1,9 @@
 <template>
     <div>
-        <label for="crs_sess">{{label}}</label>
+        <label :for="uid + '-sess'">{{label}}</label>
         <div class="input-group">
             <select v-if="!isEdit && !isOtherAcadSession" class="form-select" 
-                id="crs_sess" v-model.trim="my_acad_session" :disabled="disabled">
+                :id="uid + '-sess'" v-model.trim="my_acad_session" :disabled="disabled">
                 <option
                 v-for="cs in SD.AcademicSessions"
                 v-bind:value="cs.id"
@@ -13,18 +13,18 @@
             <input v-else
                 type="text"
                 class="form-control"
-                id="crs_sess"
+                :id="uid + '-sess'"
                 :disabled="disabled"
                 v-model.trim="my_acad_session"
                 placeholder="Session name"
-                aria-describedby="acadSessHelp"
+                :aria-describedby="uid + '-help'"
                 />
             <div v-if="!isEdit" class="input-group-text form-check-inline">
-                <input class="form-check-input" type="checkbox" id="cb1" v-model="isOtherAcadSession" :disabled="disabled">
-                <label class="form-check-label" for="cb1">Other</label>
+                <input class="form-check-input" type="checkbox" :id="uid + '-other'" v-model="isOtherAcadSession" :disabled="disabled">
+                <label class="form-check-label" :for="uid + '-other'">Other</label>
             </div>
         </div>
-        <small v-if="isOtherAcadSession" id="acadSessHelp" class=" text-primary">
+        <small v-if="isOtherAcadSession" :id="uid + '-help'" class=" text-primary">
             <b>NOTE: </b>
             <ul>
                 <li v-for="x in SD.AcademicSessions" :key="x.id">
@@ -35,9 +35,15 @@
     </div>                  
 </template>
 <script>
+import { useId } from "vue";
+
 export default {
   name: "AcadSession",
   props: ["label", "acad_session", "isEdit", "disabled"],
+  // Element ids of this instance, so that two pickers on a page don't clash.
+  setup() {
+    return { uid: useId() };
+  },
   data: function() {
     return {
         isOtherAcadSession: false,
