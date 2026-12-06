@@ -118,8 +118,11 @@ SETTINGS = {
     "hidden_enrol_types": ([], lambda v: type(v) is list and all(
                                type(c) is str and c in _codes("EnrolTypes") - {"C"} for c in v),
                            "Enrolment types that are not offered."),
-    "institute_name": ("", _text, "Name of the institute, printed on grade sheets and certificates."),
+    "institute_name": ("", _text, "Name of the institute, printed on degree certificates."),
     "institute_place": ("", _text, "Place of the institute, printed on certificates."),
+    "terms_per_year": (2, _int_between(1, 12),
+                       "Regular sessions (semesters) in a year of study; grade cards print "
+                       "the year of study from it."),
     "app_url": ("", lambda v: _text(v) and (v == "" or re.fullmatch(r"https?://\S+", v) is not None),
                 "Web address of this application, given to users in emails."),
     "terms_url": ("", lambda v: _text(v) and (v == "" or re.fullmatch(r"https?://\S+", v) is not None),

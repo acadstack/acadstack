@@ -57,9 +57,9 @@ def course_credits(course):
     return round(credits, 2)
 
 
-def session_gpa(courses, rules):
-    """SGPA, earned credits and CGPA points of one session's course rows, under
-    the grade rules ({grade: entry} of a grading scheme) of that session."""
+def _credit_totals(courses, rules):
+    """The credit and point sums behind the SGPA and CGPA of course rows, under
+    the grade rules ({grade: entry} of a grading scheme) of their session."""
     ec, s_ec, pts_sgpa, pts_cgpa, u_ec = 0, 0, 0, 0, 0
     creg, creg_wo_audit, wo_gpa = 0, 0, 0
     for c in courses:
@@ -96,13 +96,21 @@ def session_gpa(courses, rules):
         else:
             logging.debug(f"Points not mapped for grade {c['grade']}!")
 
-    creg_sgpa = (creg_wo_audit - wo_gpa) - u_ec
-    ec_cgpa = (ec - s_ec)
-    sgpa = round(pts_sgpa / creg_sgpa, 2) if creg_sgpa > 0 else 0
-    cgpa = round(pts_cgpa / ec_cgpa, 2) if ec_cgpa > 0 else 0
+    return {"ec": ec, "s_ec": s_ec, "pts_sgpa": pts_sgpa, "pts_cgpa": pts_cgpa,
+            "creg": creg, "creg_sgpa": (creg_wo_audit - wo_gpa) - u_ec}
 
-    return {"sgpa": sgpa, "ec": ec, "s_ec": s_ec,
-            "creg": creg, "cgpa": cgpa, "pts_cgpa": pts_cgpa}
+
+def _ratio(points, credits):
+    return round(points / credits, 2) if credits > 0 else 0
+
+
+def session_gpa(courses, rules):
+    """SGPA, earned credits and CGPA points of one session's course rows, under
+    the grade rules ({grade: entry} of a grading scheme) of that session."""
+    t = _credit_totals(courses, rules)
+    return {"sgpa": _ratio(t["pts_sgpa"], t["creg_sgpa"]), "ec": t["ec"], "s_ec": t["s_ec"],
+            "creg": t["creg"], "cgpa": _ratio(t["pts_cgpa"], t["ec"] - t["s_ec"]),
+            "pts_cgpa": t["pts_cgpa"]}
 
 
 def cumulative_gpa(sessions, rules):
@@ -121,3 +129,78 @@ def cumulative_gpa(sessions, rules):
                         "cec": ec,
                         "cgpa": round(pts_cgpa / (ec - s_ec), 2) if (ec - s_ec) > 0 else 0})
     return results
+
+
+def roman(n):
+    """n (1 or more) in Roman numerals, as grade cards number semesters."""
+    out = ""
+    for value, numeral in ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"),
+                           (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"),
+                           (5, "V"), (4, "IV"), (1, "I")):
+        count, n = divmod(n, value)
+        out += numeral * count
+    return out
+
+
+def semester_view(sessions, courses_of, additional, rules):
+    """The student's record by semester, each course once, as grade cards and
+    transcripts print it.
+
+    sessions: the student's sessions in date order; courses_of: {session:
+    course rows}; additional: the codes of the additional sessions among them
+    (summer terms, re-exams, ...); rules: {session: grade rules}.
+
+    The regular sessions with a confirmed credit enrolment are semesters 1, 2,
+    ... in date order. A course appears once, in the semester of its first
+    attempt (one taken first in an additional session belongs to the semester
+    before it), with the last attempt that earned credit, else the last
+    attempt; passed_in is that attempt's session and starred marks a course
+    attempted more than once. Attempts without a grade (NA: not graded, or
+    hidden from the student) are left out. Each row counts under the grade
+    rules of its own session.
+
+    Returns {"semester_of": {regular session: semester}, "semesters": [...]},
+    the semesters in order, those without courses left out, each with its
+    courses (by code), registered credits (creg), earned credits (ec), grade
+    points (pts), SGPA, and the cumulative earned credits (cec), grade points
+    (cum_pts) and CGPA up to it."""
+    rows = [(s, c) for s in sessions for c in courses_of.get(s, [])
+            if c["enrol_status"] == "ENRO" and c["enrol_type"] in CREDIT_ENROL_TYPES]
+    regular = [s for s in sessions if s not in additional and any(rs == s for rs, _ in rows)]
+    semester_of = {s: n for n, s in enumerate(regular, start=1)}
+
+    def semester_for(session):
+        before = sessions[:sessions.index(session) + 1]
+        return next((semester_of[s] for s in reversed(before) if s in semester_of), 1)
+
+    def earns_credit(session, course):
+        return bool(rules[session].get(course["grade"], {}).get("earns_credit"))
+
+    attempts = {}
+    for s, c in rows:
+        if c["grade"] != C.NO_GRADE:
+            attempts.setdefault(c["code"], []).append((s, c))
+
+    by_semester = {}
+    for tries in attempts.values():
+        passed = [t for t in tries if earns_credit(*t)]
+        session, course = (passed or tries)[-1]
+        by_semester.setdefault(semester_for(tries[0][0]), []).append(
+            {**course, "credit": course_credits(course), "passed_in": session,
+             "starred": len(tries) > 1, "cleared": bool(passed),
+             "totals": _credit_totals([course], rules[session])})
+
+    semesters, cum = [], {"ec": 0, "s_ec": 0, "pts_cgpa": 0}
+    for n in sorted(by_semester):
+        courses = sorted(by_semester[n], key=lambda c: c["code"])
+        t = {k: sum(c["totals"][k] for c in courses) for k in courses[0]["totals"]}
+        for k in cum:
+            cum[k] += t[k]
+        semesters.append({
+            "semester": n, "roman": roman(n), "courses": [{k: v for k, v in c.items() if k != "totals"}
+                                       for c in courses],
+            "creg": t["creg"], "ec": t["ec"], "pts": t["pts_sgpa"],
+            "sgpa": _ratio(t["pts_sgpa"], t["creg_sgpa"]),
+            "cec": cum["ec"], "cum_pts": cum["pts_cgpa"],
+            "cgpa": _ratio(cum["pts_cgpa"], cum["ec"] - cum["s_ec"])})
+    return {"semester_of": semester_of, "semesters": semesters}

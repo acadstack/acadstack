@@ -34,7 +34,12 @@ Component for showing the academics details of a student.
       </div>
       <div class="card-body">
         <div v-for="(item, key,index) in enrollments" :key="index">
-            <div v-if="item" class="h3 card-header"><h4>Academics for {{labelFor(SD.EnrolTypes, key)}} Courses</h4></div>
+            <div v-if="item" class="h3 card-header d-flex align-items-center">
+              <h4 class="me-auto">Academics for {{labelFor(SD.EnrolTypes, key)}} Courses</h4>
+              <a class="btn btn-sm btn-outline-primary" v-if="canDownload()"
+                :href="`download_transcript/${encodeURIComponent(org_id)}/${key}`">
+                <i class="bi bi-filetype-pdf"></i> Transcript</a>
+            </div>
            <div v-for="(acs_item, acs_index)  in item['enrollments']" :key="acs_index">
                 <div class="bg-dark text-white p-1">
                   <span class="me-2">Academic session: {{ acs_index}} </span> |
@@ -47,8 +52,8 @@ Component for showing the academics details of a student.
                   <span class="badge bg-info text-dark text-wrap text-start ms-2" v-if="acs_item.feedback_pending">{{ isStudent
                     ? "Result shown once you submit the end-semester feedback for all your courses (Courses → Course Feedback). If feedback is closed, contact the academic section."
                     : "End-semester feedback pending; result hidden from the student" }}</span>
-                  <a class="btn btn-sm btn-light ms-2" v-if="isStudent && acs_item.declared && !acs_item.withheld && !acs_item.feedback_pending"
-                    :href="`download_sem_grade/${acs_index}/${org_id}/${key}`">Grade sheet</a>
+                  <a class="btn btn-sm btn-light ms-2" v-if="canDownloadGradeCard(acs_item)"
+                    :href="`download_sem_grade/${encodeURIComponent(acs_index)}/${encodeURIComponent(org_id)}/${key}`">Grade sheet</a>
                   <button type="button" class="btn btn-sm btn-light ms-2" v-if="hasPermission('results.withhold')"
                     @click="resultHold(acs_index, !acs_item.withheld)">
                     {{ acs_item.withheld ? "Release result" : "Withhold result" }}</button>
@@ -107,6 +112,15 @@ export default {
     };
   },
   methods: {
+    /** Mirrors download_transcript: staff with grades.reports, or the student themselves. */
+    canDownload() {
+      return this.isStudent || this.hasPermission('grades.reports');
+    },
+    /** Mirrors download_sem_grade: a card per regular session; a student's once the result is out. */
+    canDownloadGradeCard(s) {
+      if (!this.canDownload() || s.is_additional) return false;
+      return !this.isStudent || (s.declared && !s.withheld && !s.feedback_pending);
+    },
     show_add_withdraw(c) {
       return (this.hasPermission('enrolments.edit:any') || this.isStudent) && 
         !['WDRAW', 'DROP'].includes(c.enrol_status) && 

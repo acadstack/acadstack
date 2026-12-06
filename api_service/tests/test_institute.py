@@ -150,24 +150,27 @@ def test_certificate_leaves_out_blank_identity_and_date():
     assert 'font-size: 32px;">on ' not in html
 
 
-def test_grade_sheet_uses_program_attrs_and_institute_name():
-    data = {"enrollments": {"2022-I": {"courses": [], "ec": 0, "cec": 0, "sgpa": 0,
-                                       "cgpa": 0}},
-            "name": "Asha Rao", "entry_no": "x1", "degree": "M.TECH(POWER)",
-            "degree_level": "PG", "printed_name": "Master of Technology",
-            "specialisation": "Specialization in Power", "dept_name": "EE",
-            "deg_type": "REG", "static_file_path": "", "institute_name": "Open University",
-            "date_issue": ""}
-    html = C.fill_template("report_templates", "consolidatedGradeSheetnew.html", data)
-    assert "MASTER OF TECHNOLOGY IN EE (SPECIALIZATION IN POWER)" in html
-    assert "OPEN%20UNIVERSITY</text>" in html
-    html = C.fill_template("report_templates", "consolidatedGradeSheetnew.html",
-                           {**data, "institute_name": ""})
-    assert "<svg" not in html
-    # characters that are special in HTML or in a URL must not cut the data: URI
-    html = C.fill_template("report_templates", "consolidatedGradeSheetnew.html",
-                           {**data, "institute_name": "King's #1 <College>"})
-    assert "KING%26%2339%3BS%20%231%20%26lt%3BCOLLEGE%26gt%3B</text>" in html
+def _transcript_data(**fields):
+    return {"semesters": [{"roman": "I", "sgpa": 9, "courses": [{
+                "code": "ph101", "title": "Optics", "credit": 4.0, "grade": "A",
+                "starred": False, "passed_in": "Fall 2027"}]}],
+            "cgpa": 9, "name": "Asha Rao", "entry_no": "x1", "enrol_type": "C",
+            "degree": "M.TECH(POWER)", "degree_level": "PG",
+            "printed_name": "Master of Technology", "specialisation": "Specialization in Power",
+            "dept_name": "EE", "photo": None, "institute_name": "", "date_issue": "",
+            **fields}
+
+
+def test_transcript_uses_program_attrs():
+    html = C.fill_template("report_templates", "transcript.html", _transcript_data())
+    assert "MASTER OF TECHNOLOGY (SPECIALIZATION IN POWER)" in html
+    assert "Branch : <b>EE</b>" in html and "<img" not in html
+
+
+def test_transcript_escapes_what_it_prints():
+    html = C.fill_template("report_templates", "transcript.html",
+                           _transcript_data(name="King's <b>"))
+    assert "KING&#39;S &lt;B&gt;" in html
 
 
 @pytest.fixture
@@ -229,7 +232,7 @@ async def test_degree_certificate_uses_the_template_in_the_upload_folder(
     assert html_of == ["Open University awards Stu User on 5 December 2022"]
 
 
-async def test_semester_grade_sheet_prints_the_session_and_program_as_named(
+async def test_semester_grade_sheet_prints_the_program_as_named(
         client, auth, html_of, grading_schemes):
     M.VocabItem.create(vocab="Degrees", code="BA", label="B.A.", attrs={
         "level": "UG", "printed_name": "Bachelor of Arts"})
@@ -238,16 +241,11 @@ async def test_semester_grade_sheet_prints_the_session_and_program_as_named(
     make_user("aca", role="ACA")
     await auth.login("aca")
     await client.get("/acadstack/download_sem_grade/Fall 2027/x1/C")
-    assert "Fall 2027" in html_of[0] and "BACHELOR OF ARTS IN" in html_of[0]
+    assert "PROGRAMME : B.A." in html_of[0]
     assert "SEMESTER OF ACADEMIC YEAR" not in html_of[0]
 
 
-def test_grade_sheet_prints_session_codes_as_named():
-    data = {"enrollments": {"Fall 2027": {"courses": [], "ec": 0, "cec": 0, "sgpa": 0,
-                                          "cgpa": 0}},
-            "name": "Asha Rao", "entry_no": "x1", "degree": "BA", "degree_level": "UG",
-            "printed_name": "Bachelor of Arts", "specialisation": "", "dept_name": "",
-            "deg_type": "", "static_file_path": "", "institute_name": "", "date_issue": ""}
-    html = C.fill_template("report_templates", "consolidatedGradeSheetnew.html", data)
-    assert html.count("Fall 2027") == 2  # the row and the graduation note
+def test_transcript_prints_session_codes_as_named():
+    html = C.fill_template("report_templates", "transcript.html", _transcript_data())
+    assert "Fall 2027</td>" in html
     assert "Sem-" not in html and "ACADEMIC YEAR" not in html

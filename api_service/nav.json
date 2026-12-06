@@ -308,8 +308,8 @@
         "group": "Grades"
     },
     {
-        "label": "Generate Consolidated Grade Sheet",
-        "href": "#/consolid.cert",
+        "label": "Transcript",
+        "href": "#/transcript",
         "perm": "grades.reports",
         "menu": "Reports",
         "group": "Grades"

@@ -169,7 +169,8 @@ Each setting is one row with its own save button. Press the button on the row yo
 | `page_size` | Rows per page in search results (1 to 500). | 25 |
 | `fees_check_enabled` | When on, students must submit their fee payment details before they can enrol. | on |
 | `results_need_feedback` | When on, a student sees a session's results (grades, SGPA, CGPA, grade sheet) only after submitting the end-semester feedback for every instructor of their credit courses that session. Applies only to sessions with **Course feedback** dates. A student who missed the feedback window keeps seeing NA until the window is reopened or this setting is turned off; *Students with Pending Feedback* lists who is affected. | off |
-| `institute_name` | Your institute's name. Printed on grade sheets and certificates. | blank |
+| `institute_name` | Your institute's name. Printed on degree certificates. | blank |
+| `terms_per_year` | Regular sessions (semesters) in a year of study (1 to 12). Grade cards print the year of study from it. | 2 |
 | `institute_place` | Your institute's place. Printed on certificates ("Given at …"). | blank |
 | `app_url` | The web address of this application, starting with `http://` or `https://`. Given to users in emails. | blank |
 | `terms_url` | The web address of your terms-of-use page, starting with `http://` or `https://`. Shown as a link on the login pages. A blank value hides the link. | blank |

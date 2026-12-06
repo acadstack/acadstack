@@ -59,7 +59,7 @@ import GradesStatus from "../components/GradesStatus.vue";
 import BulkDownloadGradeSheet from "../components/BulkDownloadGradeSheet.vue";
 import GenerateDegreeCertifcate from "../components/GenerateDegreeCertifcate.vue";
 import PhdProgressReport from "../components/PhdProgressReport.vue";
-import ConsolidatedGradeSheet from "../components/ConsolidatedGradeSheet.vue";
+import TranscriptReport from "../components/TranscriptReport.vue";
 import MyPhdProgressReports from "../components/MyPhdProgressReports.vue";
 import KnownFaceUpload from "../components/KnownFaceUpload.vue";
 import CourseAttendance from "../components/CourseAttendance.vue"
@@ -364,9 +364,9 @@ const appRoutes = [{
   component:  PhdProgressReport
 },
 {
-  name: 'consolid.cert',
-  path: '/consolid.cert',
-  component:  ConsolidatedGradeSheet
+  name: 'transcript',
+  path: '/transcript',
+  component:  TranscriptReport
 },
 {
   name: 'myppr',

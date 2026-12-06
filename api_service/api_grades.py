@@ -1,5 +1,7 @@
+import base64
 import csv
 import logging
+import math
 import os
 from pathlib import Path
 import uuid
@@ -11,7 +13,8 @@ from create_email import send_grades_submission_email
 
 import policy as P
 from api_auth import get_user_by_org_id
-from api_course_enrolment import get_student_courses_perf_filtered, record_grade_change
+from api_course_enrolment import (feedback_pending_sessions, get_student_courses_perf_filtered,
+                                  record_grade_change, result_holds)
 
 import datetime
 import shutil
@@ -21,6 +24,7 @@ import common as C
 import models as DB
 import settings as ST
 import tasks_helper as TH
+import transcript as TR
 import validation_checks as VAL
 
 # The report templates are sized for a canvas about 4/3 wider than the paper,
@@ -77,8 +81,8 @@ def init_routes(bp: Blueprint):
                        view_func=bulk_gradesheets_status, methods=['GET'])
     bp.add_url_rule('/download_degree_certifcate/<string:entry_no>',
                        view_func=download_degree_certifcate, methods=['GET'])
-    bp.add_url_rule('/download_consolidated_grade_sheet/<string:entry_no>/<string:enrol_type>',
-                       view_func=download_consolidated_grade_sheet, methods=['GET'])
+    bp.add_url_rule('/download_transcript/<string:entry_no>/<string:enrol_type>',
+                       view_func=download_transcript, methods=['GET'])
     bp.add_url_rule('/grades_upload', view_func=grades_upload, methods=['POST'])
     bp.add_url_rule('/close_session', view_func=close_session, methods=['POST'])
 
@@ -105,149 +109,70 @@ async def download_grade_status(grades_st, acad_session):
         return apiVC.error_json(msg)
 
 
-@P.require("grades.reports")
-async def download_consolidated_grade_sheet(entry_no,enrol_type):
-        try:
-            report_data = {}
-            stu = get_user_by_org_id(entry_no)
+def _student_header(stu):
+    """The student's name, roll number and program as grade cards and
+    transcripts print them, and today's date."""
+    person = stu.person
+    degree = apiVC.label_for_static_data_item(person.degree, apiVC.static_data_item("Degrees"))
+    data = {"name": f"{stu.first_name} {stu.last_name}", "entry_no": person.org_id,
+            "degree": degree,
+            "dept_name": apiVC.label_for_static_data_item(
+                person.dept_name, apiVC.static_data_item("Departments")),
+            "date_issue": datetime.datetime.now().strftime("%d/%m/%Y"),
+            **apiVC.degree_print_fields(person.degree, degree)}
+    if person.deg_type_spec is not None:
+        data["deg_type_spec"] = apiVC.label_for_static_data_item(
+            person.deg_type_spec, apiVC.static_data_item("MinorConcSpecialization")).upper()
+    return data
 
-            # if not stu:
-            #     raise C.AcadStackException("Student {0} not found!".format(entry_no))
-            if "roster.student" not in P.perms_of(stu.role):
-                msg = "Only Student Gradesheet can be downloaded!"
-                logging.error(msg)
-                return apiVC.error_json(msg)
-            # Fill the sudents personal info
-            # report_data = _get_student_courses_perf(stu, True)
-            report_data = get_student_courses_perf_filtered(stu, False, enrol_type,
-                                                            hide_undeclared=False)
-            sem_courses = []
-            for index,courses in report_data["enrollments"].items():
-                sem_courses = courses
 
-            s = 0
-            acd_sess_to_remove = ""
-            for acd,value in report_data["enrollments"].items():
-                s = 0
-                sem_courses = courses
-                for cdata in value['courses']:
-                    if cdata['enrol_status'] == 'ENRO':
-                        s+= 1
-                if s == 0:
-                    acd_sess_to_remove = acd
+def _semester_view(stu, enrol_type, hide_undeclared):
+    """The student's sessions in date order and their record by semester
+    (transcript.semester_view); hide_undeclared as for
+    get_student_courses_perf_filtered."""
+    perf = get_student_courses_perf_filtered(stu, False, enrol_type,
+                                             hide_undeclared=hide_undeclared)
+    sessions = perf["acad_sessions"]
+    additional = {s for s in sessions if perf["enrollments"][s]["is_additional"]}
+    rules = apiVC.grading_rules(apiVC.degree_level(stu.person.degree), sessions)
+    view = TR.semester_view(sessions, {s: perf["enrollments"][s]["courses"] for s in sessions},
+                            additional, rules)
+    return perf, view
 
-            if acd_sess_to_remove != "":
-                report_data["enrollments"].pop(acd_sess_to_remove)
 
-            sem_courses['courses'] = list(filter(lambda i: i['enrol_status'] == "ENRO", sem_courses['courses']))
-
-            report_data["name"] = "{0} {1}".format(stu.first_name, stu.last_name)
-            report_data["entry_no"] = stu.person.org_id
-
-            degree = stu.person.degree
-            degreetypes = apiVC.static_data_item("Degrees")
-            degree = apiVC.label_for_static_data_item(degree, degreetypes).upper()
-
-            report_data["degree"] = degree
-            report_data.update(apiVC.degree_print_fields(stu.person.degree, degree))
-
-            dept_name = stu.person.dept_name
-            depttypes = apiVC.static_data_item("Departments")
-            dept_name = apiVC.label_for_static_data_item(dept_name, depttypes).upper()
-
-            report_data["dept_name"] = dept_name
-
-            date_issue = datetime.datetime.now()
-            report_data["date_issue"] = date_issue.strftime("%d-%b-%Y")
-
-            deg_type = stu.person.deg_type
-            if deg_type:
-                degtype = apiVC.static_data_item("DegreeType")
-                deg_type = apiVC.label_for_static_data_item(deg_type, degtype).upper()
-            else:
-                deg_type = "NA"
-            report_data["deg_type"] = deg_type
-
-            static_file_dir = 'assets-degree'
-            file_folder = os.path.join(apiVC.get_upload_folder(), static_file_dir)
-            report_data["static_file_path"] = file_folder
-
-            html = _fill_report("consolidatedGradeSheetnew.html", report_data)
-            # US Legal paper with 0.1in margins
-            pdf_str = _html_to_pdf(html, size_mm=(215.9, 355.6), margin_mm=2.54)
-            fp = BytesIO()
-            fp.write(pdf_str)
-            fp.flush()
-            fp.seek(0)
-            return await send_file(fp, attachment_filename=f"grades_{entry_no}.pdf",
-                            as_attachment=True)
-
-        except C.AcadStackException as ae:
-            return apiVC.error_json(str(ae))
-        except Exception as ex:
-            logging.error(ex)
-            return apiVC.error_json("Error occurred when generating the degree "
-                                 "certificate PDF file for download.")
+def _not_a_semester(acad_session):
+    """Why a session has no grade card, if it is an additional one."""
+    acs = DB.AcademicSession.get_or_none(DB.AcademicSession.code == acad_session)
+    if acs and acs.is_additional:
+        return (f"Grade cards are issued per semester: the results of {acad_session} "
+                "appear on the card of the semester each course belongs to.")
+    return None
 
 
 def _get_semester_grade_data(entry_no, acad_session, enrol_type, hide_undeclared=False):
-    """hide_undeclared: NA for the grades of a session whose results are not
-    declared yet, or are withheld for the student."""
+    """The grade card of the semester that is the session for the student, or
+    False if the student has no graded course in it. hide_undeclared: leave out
+    the grades of sessions whose results are not declared yet, are withheld for
+    the student, or wait for the student's feedback."""
     acad_session = acad_session.strip()
-    report_data = {}
-    if acad_session and not apiVC.academic_session_valid(acad_session):
+    if not apiVC.academic_session_valid(acad_session):
         raise C.AcadStackException("Unknown academic session.")
+    if error := _not_a_semester(acad_session):
+        raise C.AcadStackException(error)
 
     stu = get_user_by_org_id(entry_no)
     if not stu:
         raise C.AcadStackException(f"Student {entry_no} not found!")
-    # Fill the sudents personal info
-    report_data["name"] = f"{stu.first_name} {stu.last_name}"
-    report_data["entry_no"] = stu.person.org_id
-
-    degree = stu.person.degree
-    degreetypes = apiVC.static_data_item("Degrees")
-    degree = apiVC.label_for_static_data_item(degree, degreetypes).upper()
-
-    report_data["degree"] = degree
-    report_data.update(apiVC.degree_print_fields(stu.person.degree, degree))
-
-    dept_name = stu.person.dept_name
-    depttypes = apiVC.static_data_item("Departments")
-    dept_name = apiVC.label_for_static_data_item(dept_name, depttypes).upper()
-
-    report_data["dept_name"] = dept_name
-    date_issue = datetime.datetime.now()
-    report_data["date_issue"] = date_issue.strftime("%d-%b-%Y")
-    report_data["last_acad_session"] = acad_session
-
-
-    deg_type_spec = stu.person.deg_type_spec
-    degtypespec = apiVC.static_data_item("MinorConcSpecialization")
-    if deg_type_spec is not None:
-        deg_type_spec = apiVC.label_for_static_data_item(deg_type_spec, degtypespec).upper()
-        report_data["deg_type_spec"] = deg_type_spec
-
-   #TODo: check method calling with three parameters.
-    all_data = get_student_courses_perf_filtered(stu, False, enrol_type,
-                                                 hide_undeclared=hide_undeclared)
-    sem_courses = []
-    for acd, courses in all_data["enrollments"].items():
-        if acd == acad_session:
-            sem_courses = courses
-    if not sem_courses:
-        #raise C.AcadStackException("Records not found for student {0}".format(entry_no))
+    perf, view = _semester_view(stu, enrol_type, hide_undeclared)
+    semester = view["semester_of"].get(acad_session)
+    sem = next((s for s in view["semesters"] if s["semester"] == semester), None)
+    if not sem:
         return False
-    sem_courses['courses'] = list(filter(lambda i: i['enrol_status'] == "ENRO", sem_courses['courses']))
-    report_data["courses"] = sem_courses['courses']
-    report_data['sgpa'] =   sem_courses['sgpa']
-    report_data['ec']  =  sem_courses['ec']
-    report_data['creg']   = sem_courses['creg']
-    report_data['cec'] = sem_courses['cec']
-    report_data['cgpa'] = sem_courses['cgpa']
-    report_data['withheld'] = sem_courses['withheld']
-    report_data['feedback_pending'] = sem_courses['feedback_pending']
-    return report_data
+    sess = perf["enrollments"][acad_session]
+    year = math.ceil(semester / ST.get("terms_per_year"))
+    return {**_student_header(stu), **sem, "last_acad_session": acad_session,
+            "year": year, "year_roman": TR.roman(year),
+            "withheld": sess["withheld"], "feedback_pending": sess["feedback_pending"]}
 
 
 @P.require("grades.reports")
@@ -258,7 +183,6 @@ async def generate_semester_grade():
         acad_session = fd.get("acad_session")
         enrol_type = fd.get("enrol_type")
         resp = _get_semester_grade_data(entry_no, acad_session, enrol_type)
-        # TODO: Update the UI for this change
         if resp:
             return apiVC.ok_json(resp)
         else:
@@ -269,49 +193,110 @@ async def generate_semester_grade():
         return apiVC.error_json(str(ex) if isinstance(ex, C.AcadStackException) else msg)
 
 
+def _download_scope(entry_no, document):
+    """(is_own, error) for downloading a student's grade card or transcript:
+    staff with grades.reports may download any student's; a student only their
+    own (is_own). error says why the user may not, else None."""
+    actor = P.current_actor()
+    if actor.can("grades.reports"):
+        return False, None
+    user = apiVC.logged_in_user()
+    if actor.has("students.academics:own") and \
+            entry_no.upper() == user.person.org_id.upper():
+        return True, None
+    return True, f"You may download only your own {document}."
+
+
+def _pdf_response(html, file_name):
+    return send_file(BytesIO(_html_to_pdf(html)), attachment_filename=file_name,
+                     as_attachment=True)
+
+
 @P.require("students.academics")
 async def download_sem_grade(acad_session, entry_no, enrol_type):
-    """The grade sheet of a student for a session. A student may download only
-    their own, once the session's results are declared and not withheld."""
+    """The grade card of a student for the semester that is the session. A
+    student may download only their own, once the session's results are
+    declared and not withheld."""
     try:
-        actor = P.current_actor()
-        is_own = not actor.can("grades.reports")
+        is_own, error = _download_scope(entry_no, "grade sheet")
+        if error:
+            return apiVC.error_json(error)
+        # Checked before the card is built: it leaves out the grades a student
+        # may not see yet, which would leave the card empty.
         if is_own:
-            user = apiVC.logged_in_user()
-            if not (actor.has("students.academics:own") and
-                    entry_no.upper() == user.person.org_id.upper()):
-                return apiVC.error_json("You may download only your own grade sheet.")
+            student = apiVC.logged_in_user()
             if not VAL.is_result_declared(acad_session.strip()):
                 return apiVC.error_json(f"Results of {acad_session} are not declared yet.")
+            if acad_session.strip() in result_holds(student):
+                return apiVC.error_json(f"Your result of {acad_session} is withheld. "
+                                        "Please contact the academic section.")
+            if acad_session.strip() in feedback_pending_sessions(student):
+                return apiVC.error_json(
+                    f"Your result of {acad_session} is shown once you have submitted "
+                    "the end-semester feedback for all your courses.")
         data = _get_semester_grade_data(entry_no, acad_session, enrol_type,
                                         hide_undeclared=is_own)
         if not data:
             raise C.AcadStackException(f"Records not found for student {entry_no}")
-        if is_own and data["withheld"]:
-            return apiVC.error_json(f"Your result of {acad_session} is withheld. "
-                                    "Please contact the academic section.")
-        if is_own and data["feedback_pending"]:
-            return apiVC.error_json(f"Your result of {acad_session} is shown once you have "
-                                    "submitted the end-semester feedback for all your courses.")
         data['enrol_type'] = enrol_type
-        # TODO: Check the HTML and the data's structure
-        html = _fill_report("semester_grades.html", data)
-
-        pdf_str = _html_to_pdf(html)
-        fp = BytesIO()
-        fp.write(pdf_str)
-        fp.flush()
-        fp.seek(0)
-        return await send_file(fp,
-                         attachment_filename=f"grades_{entry_no}_{acad_session}.pdf",
-                         as_attachment=True)
+        return await _pdf_response(_fill_report("semester_grades.html", data),
+                                   f"grades_{entry_no}_{acad_session}.pdf")
 
     except C.AcadStackException as ae:
         return apiVC.error_json(str(ae))
     except Exception as ex:
-        logging.error(ex)
+        logging.exception(ex)
         return apiVC.error_json("Error occurred when generating the grade "
                             "sheet PDF file for download.")
+
+
+def _photo_data_uri(stu):
+    """The student's photo as a data: URI, or None if they have none."""
+    face = stu.known_faces.order_by(-DB.KnownFace.ins_ts).first()
+    if not face:
+        return None
+    path = os.path.join(apiVC.get_upload_folder(), "photos", secure_filename(face.photo))
+    try:
+        with open(path, "rb") as f:
+            return apiVC.B64_HDR + base64.b64encode(f.read()).decode()
+    except FileNotFoundError:
+        logging.error(f"Photo file {path} of {stu.person.org_id} is missing; "
+                      "the transcript is printed without it.")
+        return None
+
+
+@P.require("students.academics")
+async def download_transcript(entry_no, enrol_type):
+    """The transcript of a student: every semester's courses, each once. A
+    student may download only their own, which leaves out the grades of
+    results not declared yet, withheld, or waiting for their feedback."""
+    try:
+        is_own, error = _download_scope(entry_no, "transcript")
+        if error:
+            return apiVC.error_json(error)
+        stu = get_user_by_org_id(entry_no)
+        if not stu or "roster.student" not in P.perms_of(stu.role):
+            raise C.AcadStackException(f"Student {entry_no} not found!")
+        perf, view = _semester_view(stu, enrol_type, hide_undeclared=is_own)
+        semesters = view["semesters"]
+        if not semesters:
+            raise C.AcadStackException(f"No results of {entry_no} to show yet.")
+        data = {**_student_header(stu), "enrol_type": enrol_type, "semesters": semesters,
+                "cgpa": semesters[-1]["cgpa"], "photo": _photo_data_uri(stu)}
+        courses = [c for s in semesters for c in s["courses"]]
+        # Passed in: the session of the last course cleared, once all are
+        if all(c["cleared"] for c in courses):
+            data["passed_in"] = max((c["passed_in"] for c in courses),
+                                    key=perf["acad_sessions"].index)
+        return await _pdf_response(_fill_report("transcript.html", data),
+                                   f"transcript_{entry_no}.pdf")
+
+    except C.AcadStackException as ae:
+        return apiVC.error_json(str(ae))
+    except Exception as ex:
+        logging.exception(ex)
+        return apiVC.error_json("Error occurred when generating the transcript "
+                                "PDF file for download.")
 
 
 def _get_student_entry_no_data(degree,dept_name,year_of_entry):
@@ -393,6 +378,8 @@ async def bulk_download_sem_grade():
                                     "type and academic session.")
         if not apiVC.academic_session_valid(form_data["acad_session"]):
             return apiVC.error_json("Unknown academic session.")
+        if error := _not_a_semester(form_data["acad_session"]):
+            return apiVC.error_json(error)
         job_key = str(uuid.uuid4())
         TH.create_task(_bulk_download_sem_grade, form_data, job_key, task_id=job_key)
         logging.info(f"Submitted background task (bulk grade download) with key {job_key}")

@@ -173,16 +173,25 @@ All reports are under *Reports*. You see the ones your role may use. Most have a
 |---|---|---|
 | *Check Total Credits* | Degree, department, entry year, minimum and maximum credits, session, courses to exclude | Students whose earned credits fall in the range. Only courses whose grade earns credit under the grading scheme count, so failed and ungraded courses do not. |
 | *Check Category-wise Credits* | Degree, department, entry year, course category, minimum and maximum credits | Students and their credits in that category. |
-| *Generate Semester Grade* | A roll number, a session and an enrolment type | One student's grade sheet for the semester. |
+| *Generate Semester Grade* | A roll number, a session and an enrolment type | One student's grade card for the semester that is the session (see *Grade cards and transcripts* below), to check on screen and download as a PDF. |
 | *Course Wise Grade Distribution* | A degree and a session | How many students got each grade in each course. |
 | *Generation of CGPA and SGPA report* | A session, and optionally a degree and an entry year | Each student's CGPA, SGPA and credits, by department and highest CGPA first. Useful for a merit list, such as for a change of branch. It uses the stored credits data, so run *Generate Students Credits Data* for the session first. |
 | *Check the Submitted Grades* | Whether to list **Grades Submitted Till Date** or **Pending Grades**, and a session | The offerings and instructors concerned. |
-| *Bulk Download Grade Sheet* | Degree, department, entry year, enrolment type, session | The semester grade sheets of a whole batch, as a ZIP file. The sheets are made in the background: the page shows the progress by itself, then how many sheets are ready, the students left out (no results, or results withheld) and a **Download** button. The result stays available for an hour, also after you leave the page and come back. |
-| *Generate Consolidated Grade Sheet* | A roll number and an enrolment type | One student's consolidated grade sheet over all semesters. |
+| *Bulk Download Grade Sheet* | Degree, department, entry year, enrolment type, session | The semester grade cards of a whole batch, as a ZIP file. The session must be a regular one. The sheets are made in the background: the page shows the progress by itself, then how many sheets are ready, the students left out (no results, or results withheld) and a **Download** button. The result stays available for an hour, also after you leave the page and come back. |
+| *Transcript* | A roll number and an enrolment type | One student's transcript of all semesters, as a PDF. |
 | *Generate Degree Certificate* | A roll number, name in a second language, thesis title (PhD only), document serial number, convocation date | A degree certificate. |
 | *Generate Course Enrolments* | Department, entry year, session | Every enrolment of the batch, as a CSV, by course and then roll number. Leave department and entry year empty for every registered student of the session, for example for exam seating. For one course, use **Download Enrolled Students List** on its offering. |
 | *Student Strength Degree/Course wise* | A course code and a session | How many students each course has, by programme. |
 | *Fees Payment Report* | Degree, department, entry year | The fee payment records that students of the batch have submitted. |
+
+**Grade cards and transcripts.** Both are A4 PDFs. Besides the two reports above, a student's record also has a **Grade sheet** button per session and a **Transcript** button. They are built the same way:
+
+- The student's regular sessions in which they had a credit course are their semesters I, II, III, ... in date order. Additional sessions (summer terms, re-exams) are not semesters and have no grade card.
+- Each course appears once, in the semester it was first taken. If it was taken more than once, it shows the last attempt that earned credit (else the last attempt), marked `*`, and *Passed in* gives that attempt's session. A semester's SGPA counts that grade, so a semester's card changes when a backlog is cleared later. The record on screen and the other reports still count every attempt in its own session, so their SGPA and CGPA can differ from the card's.
+- *Passed in* prints the session as it is named: name sessions as you want them printed, such as `2024-2025 (II REG)` or `SUMMER TERM 2026`.
+- The year of study is the semester divided by the `terms_per_year` setting, rounded up.
+- Audit courses are not listed. The top of each page is left blank for your letterhead; to change the layout, your administrator can put their own copy of `semester_grades.html` (grade card) or `transcript.html` (copied from `api_service/report_templates`) in the `report_templates` folder of the upload folder.
+- A student's own copy leaves out the grades of sessions whose results are not declared, are withheld, or wait for their feedback.
 
 ![A credits report](../images/user_guide/staff-credits-report.png)
 

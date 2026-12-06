@@ -1,99 +1,60 @@
+<!DOCTYPE html>
+{# The grade card of one semester. The space at the top is left blank for the
+   institute's letterhead; an institute may supply its own copy of this file in
+   the report_templates folder of the upload folder. #}
+{% autoescape true %}
+{% macro num(x) %}{{ "%g" | format(x) }}{% endmacro %}
 <html>
-    <head>
-        <meta content="text/html; charset=utf-8" http-equiv="Content-Type">
-    <title>Grade Sheet </title></head>        
-    <body>
-        <br><br><br><br><br><br><br>
-        <br><br><br><br><br><br><br><br><br>
-    <table border=0  height=80  style=font-family:Arial;>
-    <tr><td></td><td></td><td></td><td></td><td>&nbsp;</td><td>&nbsp;</td>
-    <td style = "font-size:13pt;">NAME</td>
-    <td style = "font-size:13pt;padding-left:100px;margin-left: 20px;">{{name.upper() | replace("_", "") }}</td></tr>
-    <tr rowspan=2><td></td><td></td><td></td><td></td>
-    <td>&nbsp;</td><td>&nbsp;</td><td style = "font-size:13pt;">ENTRY NO</td>
-    <td style = "font-size:13pt;padding-left:100px;margin-left: 20px">{{entry_no.upper()}}</td></tr>
-    <tr rowspan=2><td></td><td></td><td></td>
-    <td></td><td>&nbsp;</td><td>&nbsp;</td>
-    <td style = "font-size:13pt;">PROGRAMME</td>
-        {% set degree_title = printed_name.upper() + (" IN" if degree_level != "PHD" else "") %}
-<td style = "font-size:13pt;padding-left:100px;margin-left: 20px">{{degree_title | e}} {{dept_name | e}} {% if specialisation %}({{specialisation.upper() | e}}){% endif %}</td></tr>
-    <tr rowspan=2><td></td><td></td><td></td>
-        <td></td><td>&nbsp;</td><td>&nbsp;</td>
-        <td style = "font-size:13pt;">&nbsp;</td>
-            {% if (enrol_type!= "C") and (deg_type_spec!="-SELECT-")%}
-            {% set specialization = deg_type_spec %}
-            {% endif %}
-        <td style = "font-size:13pt;padding-left:100px;margin-left: 20px">{{specialization}} </td></tr>
-    </table><br>
-    <table border=0 style="font-family:Arial;width:600px">
-    <tr>
-    <td style = "font-size:13pt;padding-left:15px;"> &nbsp;&nbsp;&nbsp;&nbsp;{{ last_acad_session | e }} </td>
-    </tr>
+<head>
+    <meta charset="utf-8">
+    <title>Grade Card</title>
+    <style>
+        body { font-family: Cambria, Georgia, "Times New Roman", serif; font-weight: bold;
+               font-size: 16px; font-variant-numeric: lining-nums; margin: 85mm 22mm 0 22mm; }
+        table { width: 100%; border-collapse: collapse; }
+        td, th { border: 1.5px solid #000; padding: 8px 6px; text-align: center; }
+        .plain td { border: none; padding: 0; text-align: left; }
+        .left { text-align: left; }
+        .right { text-align: right; }
+    </style>
+</head>
+<body>
+    <p>Date : {{ date_issue }}</p>
+
+    <table>
+        <tr><th style="width: 58%">NAME OF STUDENT</th><th>ROLL NO</th><th>SEMESTER</th>
+            <th>YEAR</th></tr>
+        <tr><td>{{ name | upper }}</td><td>{{ entry_no | upper }}</td><td>{{ roman }}</td>
+            <td>{{ year_roman }}</td></tr>
     </table>
-    <br>_________________________________________________________________________________________________________________________________________________
 
-    <table border=0 width="100%" cellspacing=2 cellpadding=3  style=font-family:Arial;>
-        <tr><td width='160' align='left' style = font-size:13pt;">&nbsp;&nbsp;&nbsp; COURSE NO</td>
-        <td width='750' align='center' style = font-size:13pt;">COURSE TITLE</td>
-        <td width='80'align=center style = font-size:13pt;" align='right'> CREDITS</td>
-	 <td align='center' width='100' style = font-size:13pt;" >&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; GRADE</td>
-        </tr>
-        </table>
-       ________________________________________________________________________________________________________________________________________________
+    <table class="plain" style="margin: 12px 0">
+        <tr><td>PROGRAMME : {{ degree }}{% if specialisation %} ({{ specialisation }}){% endif %}
+                {% if enrol_type != "C" and deg_type_spec and deg_type_spec != "-SELECT-" %}
+                    &ndash; {{ deg_type_spec }}{% endif %}</td>
+            <td>DISCIPLINE : {{ dept_name }}</td></tr>
+    </table>
 
-        <table border=0 width="100%" height=200 cellspacing=2 cellpadding=3  style=font-family:Arial;>
-            {% for c in courses %}
-            <tr align=left>
-                <td></td>
-                <td style = font-size:12pt;">&nbsp;&nbsp;&nbsp; {{ c.code.upper() }}</td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td style = font-size:12pt;">{{ c.title.upper() }}</td>
-                {% set list1 = c.ltp.split('-') %}
-                <td align=center style = font-size:12pt;" align='right'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{{ list1[4] | replace(".00", "") | replace(".0", "") }}</td> 
-                <td></td>
-                <td></td>
-                <td align='center' width='200' style = font-size:12pt;" >&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{{ c.grade }}</td>
-            </tr>
-            {% endfor %}
-            </table>
-            
-            <br><br><br><br><br><br>
-            <table align=left border=0 style=font-family:Arial;>
-                <tr align=left><td style = font-size:13pt;">&nbsp;&nbsp;EARNED CREDITS (EC): </td><td style = font-size:13pt;">=&nbsp;&nbsp;&nbsp;</td><td style = font-size:13pt;">{{ ec }}</td></tr>
-                {% if enrol_type == "C" %}
-                <tr align=left><td style = font-size:13pt;">&nbsp;&nbsp;SEMESTER GRADE POINT AVERAGE (SGPA) : &nbsp; </td><td style = font-size:13pt;">=&nbsp;&nbsp;&nbsp;</td><td style = font-size:13pt;">{{ sgpa }}</td></tr>
-                {% endif %}
-                
-                <tr><td>&nbsp;</td></tr><tr align=left><td style = font-size:13pt;">&nbsp;&nbsp;CUMULATIVE EARNED CREDITS (CEC) : </td><td style = font-size:13pt;">=&nbsp;&nbsp;&nbsp;</td><td style = font-size:13pt;">{{ cec }}</td></tr>
-               
-                {% if enrol_type == "C" %}
-                <tr align=left><td style = font-size:13pt;">&nbsp;&nbsp;CUMULATIVE GRADE POINT AVERAGE (CGPA) :  &nbsp;</td><td style = font-size:13pt;">=&nbsp;&nbsp;&nbsp;</td><td style = font-size:13pt;">{{ cgpa }}</td></tr>
-                {% endif %}
-            </table><br><br><br><br><br><br><br><br><br><br><br><br><br><br>
-            <table align=left border=0 cellspacing =1 cellpadding=4 style=font-family:Arial;>
-                <tr><td nowrap style = font-size:14pt>&nbsp;Date:  {{ date_issue }}</td>
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>                    
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>                                        
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                <td width='150'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-		<td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-		<td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-        <td nowrap style = font-size:15pt;">Authorised Signatory</td>
-                </tr>
-                <tr>
-                    <td>&nbsp;&nbsp;</td><td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>                    
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>                    
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                <td style = font-size:13pt;"></td>
-                </tr>
-            </table>
-    </body></html>
+    <table>
+        <tr><th style="width: 18%">COURSE CODE</th><th>COURSE NAME</th>
+            <th style="width: 10%">GRADE</th><th style="width: 9%">COURSE<br>CREDIT</th></tr>
+        {% for c in courses %}
+        <tr><td>{{ c.code | upper }}</td><td class="left">{{ c.title }}{% if c.starred %}*{% endif %}</td>
+            <td>{{ c.grade }}</td><td>{{ num(c.credit) }}</td></tr>
+        {% endfor %}
+        <tr><td colspan="3" class="right">REGISTERED CREDITS:</td><td>{{ num(creg) }}</td></tr>
+    </table>
 
+    <p>REMARK :</p>
+
+    <table>
+        <tr><th colspan="3">CURRENT SEMESTER PERFORMANCE</th>
+            <th colspan="3">CUMULATIVE PERFORMANCE</th></tr>
+        <tr><th>EARNED CREDITS</th><th>EARNED GRADE POINT</th><th>SGPA</th>
+            <th>EARNED CREDITS</th><th>EARNED GRADE POINTS</th><th>CGPA</th></tr>
+        <tr><td>{{ num(ec) }}</td><td>{{ num(pts) }}</td><td>{{ "%.2f" | format(sgpa) }}</td>
+            <td>{{ num(cec) }}</td><td>{{ num(cum_pts) }}</td><td>{{ "%.2f" | format(cgpa) }}</td></tr>
+    </table>
+</body>
+</html>
+{% endautoescape %}
