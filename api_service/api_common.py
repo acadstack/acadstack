@@ -493,15 +493,16 @@ async def seed_vocab_defaults():
                     save_entity(M.CourseSlotTiming(slot=slot, week_day=day,
                                                    start_time=start, end_time=end))
                     added["slot_timings"] += 1
-            for form_type, (name, questions) in DD.FEEDBACK_FORMS.items():
+            for form_type, (name, levels, questions) in DD.FEEDBACK_FORMS.items():
                 if M.FeedbackForm.select().where((M.FeedbackForm.form_type == form_type)
                                                  & M.FeedbackForm.is_active).exists():
                     continue
-                form = M.FeedbackForm(form_name=name, form_type=form_type)
+                form = M.FeedbackForm(form_name=name, form_type=form_type,
+                                      rating_levels=levels)
                 save_entity(form)
-                for question, options, is_optional, is_text in questions:
+                for question, is_rated, is_optional, is_text in questions:
                     save_entity(M.FeedbackQuestion(form=form, question=question,
-                                                   ans_options=options,
+                                                   is_rated=is_rated,
                                                    is_optional=is_optional, is_text=is_text))
                 added["feedback_forms"] += 1
         return ok_json({**all_vocab(), "added": added})

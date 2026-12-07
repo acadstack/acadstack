@@ -8,6 +8,7 @@ from validation_checks import (check_own_or_any,
                                is_feedback_open)
 from quart import Blueprint, request
 import logging
+import peewee
 import api_common as apiVC
 import models as DB
 import common as C
@@ -48,13 +49,117 @@ def init_routes(bp: Blueprint):
                     view_func=download_feedback_pending, methods=['GET'])
 
 
+def _rating_levels(levels):
+    """The form's rating levels as a clean list of {label, points}. Blank
+    points mean an answer that is not scored. Raises AcadStackException."""
+    if levels in (None, ""):
+        return []
+    if not isinstance(levels, list):
+        raise C.AcadStackException("The rating scale must be a list of levels.")
+    res, seen = [], set()
+    for lv in levels:
+        lv = lv if isinstance(lv, dict) else {}
+        label = str(lv.get("label") or "").strip()
+        if not label:
+            raise C.AcadStackException("Every rating level needs a label.")
+        if label.lower() in seen:
+            raise C.AcadStackException(f"Rating level '{label}' is listed twice.")
+        seen.add(label.lower())
+        pts = lv.get("points")
+        if pts is None or str(pts).strip() == "":
+            pts = None
+        else:
+            try:
+                pts = float(pts)
+            except (TypeError, ValueError):
+                raise C.AcadStackException(f"Points of '{label}' must be a number or blank.")
+            if abs(pts) >= 10000:
+                raise C.AcadStackException(f"Points of '{label}' are too large.")
+            pts = int(pts) if pts.is_integer() else pts
+        res.append({"label": label, "points": pts})
+    return res
+
+
+def _answer_options(opts):
+    """Answer options as a list: the editor sends comma-separated text."""
+    if isinstance(opts, str):
+        opts = opts.split(",")
+    return [str(o).strip() for o in opts or [] if str(o).strip()]
+
+
+def _check_feedback_form(fd):
+    """Validates the form being saved, and puts its rating levels and answer
+    options in their stored shape. Raises AcadStackException."""
+    fd["rating_levels"] = _rating_levels(fd.get("rating_levels"))
+    questions = [q for q in fd.get("form_questions", []) if not q.get("is_deleted")]
+    seen = set()
+    for q in questions:
+        text = q["question"] = str(q.get("question") or "").strip()
+        if not text:
+            raise C.AcadStackException("Every question needs its text.")
+        if text in seen:
+            raise C.AcadStackException(f"The form has this question twice: {text}")
+        seen.add(text)
+        if q.get("is_rated"):
+            if q.get("is_text") or q.get("is_multianswer"):
+                raise C.AcadStackException(
+                    f"A rated question cannot be a text or multiple-answer one: {text}")
+            q["ans_options"] = []
+        else:
+            q["ans_options"] = _answer_options(q.get("ans_options"))
+            if not q.get("is_text") and not q["ans_options"]:
+                raise C.AcadStackException(f"Give the answer options of: {text}")
+    scored = [lv for lv in fd["rating_levels"] if lv["points"] is not None]
+    if any(q.get("is_rated") for q in questions) and len(scored) < 2:
+        raise C.AcadStackException("Give at least two rating levels points, "
+                                   "for scoring the rated questions.")
+
+
+def _save_question(ff, q):
+    """Adds, changes or removes one question of form ff, as the editor sent it.
+    A removed question that students have answered is retired (is_deleted)
+    rather than deleted: it leaves the form, but its answers stay in the
+    reports. Adding a retired question's text again brings it back."""
+    qid = int(q.get("id") or 0)
+    fields = {k: v for k, v in q.items() if k not in ("id", "form", "is_deleted")}
+    if qid > 0:
+        q_db = DB.FeedbackQuestion.get_or_none((DB.FeedbackQuestion.id == qid)
+                                               & (DB.FeedbackQuestion.form == ff))
+        if not q_db:
+            raise C.AcadStackException("A question is not on this form. "
+                                       "Please load the form again.")
+        if q.get("is_deleted"):
+            if q_db.instructor_feedbacks.exists():
+                q_db.is_deleted = True
+                apiVC.update_entity(DB.FeedbackQuestion, q_db)
+            else:
+                q_db.delete_instance()
+            return
+    elif q.get("is_deleted"):
+        return
+    else:
+        q_db = DB.FeedbackQuestion.get_or_none(
+            (DB.FeedbackQuestion.form == ff) & (DB.FeedbackQuestion.is_deleted == True)
+            & (DB.FeedbackQuestion.question == fields["question"])) \
+            or DB.FeedbackQuestion(form=ff)
+        q_db.is_deleted = False
+    C.update_model_skip_unknown(q_db, fields)
+    if q_db.id:
+        apiVC.update_entity(DB.FeedbackQuestion, q_db)
+    else:
+        apiVC.save_entity(q_db)
+
+
 @P.require("feedback.manage_forms")
 async def save_feedback_form():
+    """Saves a form and its questions; returns the form as saved, so that the
+    editor carries the new ids and a second save changes the same form."""
     try:
         fd = await request.get_json(force=True)
         logging.info("Saving feedback form details: {}".format(fd))
-        with DB.db.atomic() as txn:
-            if "id" in fd and int(fd["id"]) > 0:
+        _check_feedback_form(fd)
+        with DB.db.atomic():
+            if int(fd.get("id") or 0) > 0:
                 ff = DB.FeedbackForm.get_by_id(int(fd["id"]))
                 C.update_model_skip_unknown(ff, fd)
                 apiVC.update_entity(DB.FeedbackForm, ff)
@@ -62,25 +167,17 @@ async def save_feedback_form():
                 ff = DB.FeedbackForm()
                 C.update_model_skip_unknown(ff, fd)
                 apiVC.save_entity(ff)
-
-            # Save the questions
             for q in fd["form_questions"]:
-                if "is_deleted" in q and q["is_deleted"]:
-                    if "id" in q:
-                        DB.FeedbackQuestion.delete_by_id(int(q["id"]))
-                elif "id" in q and int(q["id"]) > 0:
-                    q_db = DB.FeedbackQuestion.get_by_id(int(q["id"]))
-                    C.update_model_skip_unknown(q_db, q)
-                    apiVC.update_entity(DB.FeedbackQuestion, q_db)
-                else:
-                    q_db = DB.FeedbackQuestion()
-                    q_db.form = ff
-                    C.update_model_skip_unknown(q_db, q)
-                    apiVC.save_entity(q_db)
+                _save_question(ff, q)
 
-            txn.commit()
-
-        return apiVC.ok_json("saved successfully!")
+        return apiVC.ok_json({"message": "Form saved.",
+                              "form": __fetch_feedback_form("BY_FORM_ID", ff.id)})
+    except C.AcadStackException as ae:
+        return apiVC.error_json(str(ae))
+    except peewee.IntegrityError:
+        logging.exception("Feedback form clashes with existing data.")
+        return apiVC.error_json("Another form of this type has the same name, "
+                                "or the form already has one of these questions.")
     except Exception as ex:
         msg = "Error when saving Form."
         logging.exception(msg)
@@ -116,8 +213,10 @@ def __fetch_feedback_form(qry_type, qry_param):
     if not form:
         raise C.AcadStackException("Requested feedback form not found!")
 
+    # Retired questions (removed after students answered them) are left out.
     qlist = DB.FeedbackQuestion.select().where(
-        DB.FeedbackQuestion.form == form).order_by(DB.FeedbackQuestion.id)
+        (DB.FeedbackQuestion.form == form) & (DB.FeedbackQuestion.is_deleted == False)
+    ).order_by(DB.FeedbackQuestion.id)
     res = apiVC.model_to_dict(form, exclude=[DB.FeedbackForm.upd_ts, DB.FeedbackForm.ins_ts,
                             DB.FeedbackForm.txn_no, DB.FeedbackForm.txn_login_id])
     res["form_questions"] = [apiVC.model_to_dict(q,
@@ -175,6 +274,37 @@ def student_enrolments_for_fb(form_type):
         return apiVC.error_json(msg)
 
 
+def _feedback_rows(fform, answers):
+    """The response rows of one submission of fform, from answers keyed by
+    question id. A rated answer must be one of the form's rating levels and
+    carries that level's points. Unanswered optional questions get no row.
+    Raises AcadStackException."""
+    questions = list(fform.form_questions.where(DB.FeedbackQuestion.is_deleted == False)
+                     .order_by(DB.FeedbackQuestion.id))
+    if set(answers) - {q.id for q in questions}:
+        raise C.AcadStackException("The feedback form has changed. "
+                                   "Please reload the page and answer again.")
+    levels = {lv["label"]: lv["points"] for lv in fform.rating_levels}
+    rows = []
+    for q in questions:
+        ans = answers.get(q.id)
+        if isinstance(ans, list):
+            text = str(ans) if ans else ""
+        else:
+            text = "" if ans is None else str(ans).strip()
+        if not text:
+            if not q.is_optional:
+                raise C.AcadStackException("Please answer all mandatory questions!")
+            continue
+        points = None
+        if q.is_rated:
+            if text not in levels:
+                raise C.AcadStackException(f"'{text}' is not an answer on the rating scale.")
+            points = levels[text]
+        rows.append(DB.CourseInstructorFeedback(question=q, feedback=text, points=points))
+    return rows
+
+
 @P.require("feedback.submit", alert=True)
 async def save_course_instructor_feedback():
     try:
@@ -207,7 +337,6 @@ async def save_course_instructor_feedback():
                     send_access_violation_alert(msg)
                     return apiVC.error_json("Cannot submit feedback for others! Your attempt to do so has been reported!")
 
-                cif_list = []
                 qry = DB.StudentFeedbackStatus.select().where(
                     (DB.StudentFeedbackStatus.student == apiVC.logged_in_user()) &
                     (DB.StudentFeedbackStatus.feedback_form == int(fd["form"]["id"])) &
@@ -217,19 +346,14 @@ async def save_course_instructor_feedback():
 
                 if qry.exists():
                     return apiVC.error_json("You have already submitted feedback for this course and instructor.")
+                answers = {int(q["id"]): q.get("answer")
+                           for q in fd["form"].get("form_questions", [])}
+                cif_list = _feedback_rows(fform, answers)
                 submission_id = str(uuid.uuid4())
-                for qq in fd["form"]["form_questions"]:
-                    cif = DB.CourseInstructorFeedback()
+                for cif in cif_list:
                     cif.acad_session = acad_sess
                     cif.submission_id = submission_id
                     cif.instructor = int(fd["ci_id"])
-                    cif.question = int(qq["id"])
-                    if not qq["is_optional"] and "answer" not in qq:
-                        txn.rollback()
-                        return apiVC.error_json("Please answer all mandatory questions!")
-
-                    cif.feedback = str(qq["answer"]).strip() if "answer" in qq else ""
-                    cif_list.append(cif)
 
                 # Issue a bulk insert for feedback responses
                 DB.CourseInstructorFeedback.bulk_create(cif_list)
@@ -247,23 +371,44 @@ async def save_course_instructor_feedback():
 
         return apiVC.ok_json("Feedback successfully submitted!")
 
+    except C.AcadStackException as ae:
+        return apiVC.error_json(str(ae))
     except Exception as ex:
         msg = "Error when saving instructor feedback."
         logging.exception(msg)
         return apiVC.error_json(msg)
 
 
-def _compute_fbq_score(pct_votes, fbs):
-    fb_pts = {"stronglyagree": 5, "agree": 4,
-                "neitheragreenordisagree": 3, "disagree": 2,
-                "stronglydisagree": 1}
-    score = 0
-    for i, fb in enumerate(fbs):
-        fb = fb.replace(' ', '').lower()
-        pts = fb_pts.get(fb, 0)
-        score += pts*pct_votes[i]/100
+def _num(x):
+    """x for display: 5 rather than 5.0."""
+    return int(x) if float(x).is_integer() else x
 
-    return round(score, 2)
+
+def _question_scores(rows, levels):
+    """The non-text questions' answer counts and scores, from the rows of
+    get_instructor_feedback, in form order. A rated question's score is the
+    mean points of its scored answers; unscored answers (such as "Not
+    applicable") are counted apart and left out of the mean. levels orders the
+    answers in each question's chart."""
+    order = list(dict.fromkeys(lv["label"] for lv in levels))
+    questions = {}
+    for ques, answer, is_rated, responses, scored, points in rows:
+        q = questions.setdefault(ques, {"question": ques, "is_rated": False,
+                                        "answers": {}, "scored": 0, "points": 0.0})
+        q["is_rated"] = q["is_rated"] or is_rated
+        q["answers"][answer] = q["answers"].get(answer, 0) + responses
+        q["scored"] += scored
+        q["points"] += float(points or 0)
+    res = []
+    for q in questions.values():
+        labels = sorted(q["answers"], key=lambda a: order.index(a) if a in order else len(order))
+        votes = [q["answers"][a] for a in labels]
+        total = sum(votes)
+        res.append({"question": q["question"], "is_rated": q["is_rated"],
+                    "labels": labels, "votes": votes, "responses": total,
+                    "scored": q["scored"], "not_scored": total - q["scored"],
+                    "score": q["points"] / q["scored"] if q["is_rated"] and q["scored"] else None})
+    return res
 
 
 @P.require("feedback.view_instructor")
@@ -302,35 +447,34 @@ async def get_instructor_feedback(co_id, user_id, fb_type):
         if not cif_qry.exists():
             return apiVC.error_json("No feedback found for the instructor.")
 
-        sql_qry = C.sql_by_id("get_instructor_feedback")
-        cursor = DB.db.execute_sql(sql_qry, [ci[0].id, fb_type])
+        cursor = DB.db.execute_sql(C.sql_by_id("get_instructor_feedback"), [ci[0].id, fb_type])
+        rows = cursor.fetchall()
+        # The forms answered: usually one, more if the form changed mid-session.
+        forms = DB.FeedbackForm.select().where(DB.FeedbackForm.id.in_(
+            {fid for r in rows for fid in r[-1]})).order_by(DB.FeedbackForm.id)
+        levels = [lv for f in forms for lv in f.rating_levels]
+        out_of = max((lv["points"] for lv in levels if lv["points"] is not None), default=None)
         questions_data = []
         scores = []
-        for row in cursor.fetchall():
-            # psycopg2 decodes the JSON_AGG columns into lists.
-            ques, v_arr, fb_arr = row[0], row[1], row[2]
-            total = sum(v_arr)
-            pct_votes = [round(100 * p / total, 2) for p in v_arr]
-            q_score = _compute_fbq_score(pct_votes, fb_arr)
-            # We consider only those question which have the 1 - 5 scale points
-            if total > 0 and q_score != 0:
-                scores.append(q_score)
-                # Append score to the question text
-                ques = "{0} (Score: {1})".format(ques, q_score)
-
-            item = {
-                "question": ques,
+        for q in _question_scores([r[:-1] for r in rows], levels):
+            if q["score"] is not None:
+                scores.append(q["score"])
+            questions_data.append({
+                "question": q["question"],
+                "is_rated": q["is_rated"],
+                "score": None if q["score"] is None else round(q["score"], 2),
+                "scored": q["scored"],
+                "not_scored": q["not_scored"],
                 "chartdata": {
-                    "labels": fb_arr,
+                    "labels": q["labels"],
                     "datasets": [
                         {
                             "label": "Responses in %",
-                            "data": pct_votes
+                            "data": [round(100 * v / q["responses"], 2) for v in q["votes"]]
                         }
                     ]
                 }
-            }
-            questions_data.append(item)
+            })
 
         txtQuesData = cif_qry.where(DB.CourseInstructorFeedback.question.is_text == True)
         text_data = {}
@@ -343,10 +487,13 @@ async def get_instructor_feedback(co_id, user_id, fb_type):
                 text_data[fq].append(obj.feedback)
 
         if scores:
-            avg_score = round(sum(scores)/len(scores), 2)
-            score_exp = "Avg({0}) = {1} (out of 5)".format(" + ".join([str(x) for x in scores]), avg_score)
+            avg_score = round(sum(scores) / len(scores), 2)
+            score_exp = "Avg({0}) = {1}".format(
+                " + ".join(str(round(x, 2)) for x in scores), avg_score)
+            if out_of is not None:
+                score_exp += f" (out of {_num(out_of)})"
         else:
-            score_exp = "No questions on the 1 - 5 scale."
+            score_exp = "No scored answers to rated questions."
         res = {"course": co.course.title,
                "acad_session": co.acad_session,
                "questions_data": questions_data,

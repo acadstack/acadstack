@@ -95,7 +95,7 @@ To skip most of the typing, press **Add standard defaults** at the top of the *U
 - **CourseFreqs**: Odd, Even, Summer and Any semester.
 - **CourseSlots**: lecture slots A to H and lab slots L1 to L5, with timings (see [Course Slot Timings](#7-course-slot-timings)).
 - **CalendarEvents**: Orientation programme, Semester registration and fee payment, Mid-semester break.
-- Two **feedback forms**, mid-semester and end-semester, with Likert-scale questions and a comments box. A form is added only if no form of that type is active.
+- Two **feedback forms**, mid-semester and end-semester, each with eight questions rated on a 5-point agreement scale (Strongly agree 5 to Strongly disagree 1) and a comments box. Change the scale, its points or the questions in *Courses → Create Feedback*. A form is added only if no form of that type is active.
 
 It adds only what is missing. An item whose code is already in a list is left as it is, even if hidden, so pressing the button again does nothing. After adding the defaults, change the labels and order, and hide what your university does not use. Nothing is added unless you press the button.
 

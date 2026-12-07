@@ -230,6 +230,7 @@ CREATE TABLE public.courseinstructorfeedback (
     instructor_id bigint NOT NULL,
     question_id bigint NOT NULL,
     feedback text NOT NULL,
+    points numeric(6,2),
     submission_id character varying(40) NOT NULL,
     acad_session character varying(30) NOT NULL
 );
@@ -346,7 +347,8 @@ CREATE TABLE public.feedbackform (
     txn_login_id character varying(40),
     form_name character varying(50) NOT NULL,
     is_active boolean NOT NULL,
-    form_type character varying(45) NOT NULL
+    form_type character varying(45) NOT NULL,
+    rating_levels jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 CREATE SEQUENCE public.feedbackform_id_seq
@@ -370,7 +372,8 @@ CREATE TABLE public.feedbackquestion (
     ans_options json,
     is_optional boolean NOT NULL,
     is_multianswer boolean NOT NULL,
-    is_text boolean NOT NULL
+    is_text boolean NOT NULL,
+    is_rated boolean DEFAULT false NOT NULL
 );
 
 CREATE SEQUENCE public.feedbackquestion_id_seq

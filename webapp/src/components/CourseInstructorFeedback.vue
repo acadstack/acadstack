@@ -56,7 +56,7 @@ Component for Creating Course Instructor's Feedback Form.
                       <textarea rows="2" v-model.trim="x.answer"></textarea>
                     </div>
                     <ul v-else>
-                      <li v-for="(y, j) in x.ans_options.split(',')" :key="i+'-'+j">
+                      <li v-for="(y, j) in optionsOf(x)" :key="i+'-'+j">
                         {{y}}
                         <input :name="i+'_'+j" :id="i+'-'+j" v-if="x.is_multianswer" type="checkbox"
                           :value="y" v-model="x.answer"/>
@@ -119,10 +119,18 @@ export default {
           vm.setStatusMessage("Error occurred when contacting the server.");
         });
     },
+    /** The answers offered: the form's rating levels for a rated question. */
+    optionsOf(x) {
+      if (x.is_rated) {
+        return (this.form.rating_levels || []).map(lv => lv.label);
+      }
+      return Array.isArray(x.ans_options) ? x.ans_options
+        : String(x.ans_options || "").split(",").map(o => o.trim()).filter(o => o);
+    },
     resetAnswers() {
       console.log("Resetting all answers.");
-      if (this.$refs.theForm != undefined) {
-        this.$refs.theForm.reset();
+      for (const q of this.form.form_questions || []) {
+        q.answer = q.is_multianswer ? [] : "";
       }
     },
     getForm() {

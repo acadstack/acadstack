@@ -42,7 +42,7 @@ Component for Creating  Course-wise faculty scores.
                 <div class="col-md-1">Course Code</div>
                 <div class="col-md-2">Department Name</div>
                 <div class="col-md-1">Faculty Score</div>
-                <div class="col-md-1">Total Votes</div>
+                <div class="col-md-1">Responses</div>
                  <div class="col-md-2" v-if="hasPermission('feedback.reports')">
                      <a class="btn btn-outline-success" :href="`download_course_wise_faculty_score/${form.form_type}/${form.acad_session}`">Download CSV</a>
                 </div>
@@ -56,8 +56,8 @@ Component for Creating  Course-wise faculty scores.
             <div class="col-md-1">{{s.acad_session}}</div>
             <div class="col-md-1">{{s.course_code}}</div>  
             <div class="col-md-2">{{labelFor(SD.Departments, s.dept_name)}}</div>  
-            <div class="col-md-1">{{s.faculty_score}}</div>
-            <div class="col-md-1">{{s.total_votes}}</div>
+            <div class="col-md-1">{{s.faculty_score ?? "-"}}</div>
+            <div class="col-md-1">{{s.responses}}</div>
            
             </div>
         </div>

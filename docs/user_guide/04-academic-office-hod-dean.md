@@ -138,14 +138,18 @@ Open *Courses → Create Feedback*.
 
 1. Enter a **Form Name** (at least five characters) and choose the **Form Type**.
 2. Tick **Active** to make students see it. Only one form of a type should be active.
-3. Press **Add Question** for each question. For each, enter the **Question** text and choose:
+3. Under **Rating scale**, list the answers to the rated questions, in the order students should see them, each with its **Points**. To start from a common scale, such as 5-point agreement, Excellent to Poor or 1 to 10, choose it from the list and then change it as you need. Leave **Points** blank for an answer that is not scored, such as "Not applicable". At least two answers need points.
+4. Press **Add Question** for each question. For each, enter the **Question** text and choose:
    - **Optional?**: students may leave it unanswered;
+   - **Rated?**: answered on the rating scale and scored;
    - **Is text?**: a free-text answer;
    - **Multiple answer?**: students may tick more than one choice;
-   - **Answer options**: the choices, separated by commas, for example `1,2,3,4,5`.
-4. Press **Save**.
+   - **Answer options**: for a question that is neither rated nor text, the choices, separated by commas. These answers are not scored.
+5. Press **Save**.
 
-To change a form later pick it under **Load existing form** and press **Load**. Students can submit only while the dates **Midsem course feedback** and **Course feedback** of the session are open (see [Academic Events](../university_setup.md#5-academic-events)).
+**How scores are worked out.** A question's score is the average points of its scored answers. Unanswered optional questions, and answers without points such as "Not applicable", are left out of the average and counted apart. An instructor's score is the average of their rated questions' scores, out of the highest points on the scale. Each answer keeps the points it had when it was submitted, so changing the scale later does not change past results.
+
+To change a form later pick it under **Load existing form** and press **Load**. A question you remove (the bin button, then **Save**) leaves the form; if students have already answered it, their answers stay in the results and reports. Adding the same question again brings it back with those answers. Students can submit only while the dates **Midsem course feedback** and **Course feedback** of the session are open (see [Academic Events](../university_setup.md#5-academic-events)).
 
 ### Statistics
 
@@ -154,9 +158,9 @@ All five reports are under *Courses*. Choose the **Form Type** and the **Academi
 | Report | Shows |
 |---|---|
 | *Feedback Stats* | For each instructor and course, how many students were enrolled and how many gave feedback, and the percentage. |
-| *Dept Wise Feedback Average* | The average score of each question for each department. |
-| *Course Wise Faculty Feedback Score* | The score of each instructor in each course, with the number of votes. |
-| *Question Wise Faculty Feedback Score* | The same, split by question. |
+| *Dept Wise Feedback Average* | The average score of each rated question for each department. |
+| *Course Wise Faculty Feedback Score* | The score of each instructor in each course, with the number of students who responded. |
+| *Question Wise Faculty Feedback Score* | The same, split by rated question, with the number of scored answers and of answers not scored. |
 | *Students with Pending Feedback* | The students who have not submitted the feedback, each with the courses and instructors they owe it for. Can also be filtered by degree, department and entry year. The CSV has one row per course and instructor, for mail merges. |
 
 ![Feedback Stats](../images/user_guide/staff-feedback-stats.png)

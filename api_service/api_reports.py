@@ -552,8 +552,10 @@ async def course_wise_faculty_score():
         for row in cursor.fetchall():
             data.append({'first_name': row[0], 'last_name': row[1],
                          'acad_session': row[2],'course_code': row[3],
-                         'dept_name': row[4], 'faculty_score': float(row[5]),
-                         'total_votes': float(row[6])})
+                         'dept_name': row[4],
+                         # None: no scored answers to rated questions.
+                         'faculty_score': None if row[5] is None else float(row[5]),
+                         'responses': row[6]})
             
         res = {"data": data}
         return apiVC.ok_json(res)
@@ -585,7 +587,8 @@ async def que_wise_facfeedbkp_score():
             data.append({'first_name': row[0], 'last_name': row[1],  
                          'course_code': row[2],'dept_name': row[3],
                          'acad_session': row[4], 'question': row[5],
-                         'q_score': float(row[6]), 'total_votes': float(row[7])})
+                         'q_score': None if row[6] is None else float(row[6]),
+                         'scored': row[7], 'not_scored': row[8]})
             
         res = {"data": data}
         return apiVC.ok_json(res)

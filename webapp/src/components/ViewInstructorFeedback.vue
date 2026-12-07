@@ -16,7 +16,12 @@ Component for viewing course instructor's feedback in a course.
             <div class="row mb-2" v-for="(x, i) in fb_data.questions_data" :key="x.id">
               <div class="col-md-1">Q.{{i+1}}.</div>
               <div class="col">
-                <p>{{x.question}}</p>
+                <p class="mb-1">{{x.question}}</p>
+                <p class="small text-muted" v-if="x.is_rated">
+                  <span v-if="x.score != null">Score: {{x.score}} from {{x.scored}} scored answers</span>
+                  <span v-else>No scored answers</span>
+                  <span v-if="x.not_scored > 0">; {{x.not_scored}} not scored (such as "Not applicable")</span>
+                </p>
                 <IChart :chart-id="'FBCh'+i" chart-type="doughnut" 
                 :chart-title="'Question #'+(1+i)" ignore-aspect-ratio="true"
                 :dataLabels="x.chartdata.labels" :datasets="x.chartdata.datasets" ></IChart>
