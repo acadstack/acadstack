@@ -353,35 +353,21 @@ generate_semester_grade_query = """
         join person p on p.id = u.person_id
         where u.login_id=%s AND acad_session=%s;"""
 
+# One row per question and answer given, of a course instructor's non-text
+# questions: the answer count, the count and sum of the scored answers, and the
+# forms answered. Questions are matched by their text across forms.
 get_instructor_feedback = """
-    SELECT 
-        x.question,
-        JSON_AGG(x.votes) votes,
-        JSON_AGG(x.feedback) feedback
-    FROM
-        (SELECT 
-            COUNT(*) votes,
-                ff.form_type,
-                fq.question,
-                cif.feedback,
-                cif.acad_session,
-                c.title,
-                c.code
-        FROM
-        public.courseinstructorfeedback cif
-        JOIN public.feedbackquestion fq ON fq.id = cif.question_id
-        JOIN public.feedbackform ff ON ff.id = fq.form_id
-        JOIN public.courseinstructor ci ON ci.id = cif.instructor_id
-        JOIN public.courseoffering co ON co.id = ci.offering_id
-        JOIN public.course c ON c.id = co.course_id
-        WHERE
-            fq.is_text = FALSE
-            AND cif.instructor_id = %s
-            AND ff.form_type = %s
-                
-        GROUP BY ff.form_type , fq.question , cif.feedback , cif.acad_session , c.title , c.code
-        ORDER BY fq.question) x
-    GROUP BY x.question;"""
+    SELECT fq.question, cif.feedback, BOOL_OR(fq.is_rated) is_rated,
+        COUNT(*) responses, COUNT(cif.points) scored, SUM(cif.points) points,
+        ARRAY_AGG(DISTINCT ff.id) form_ids
+    FROM public.courseinstructorfeedback cif
+    JOIN public.feedbackquestion fq ON fq.id = cif.question_id
+    JOIN public.feedbackform ff ON ff.id = fq.form_id
+    WHERE fq.is_text = FALSE
+        AND cif.instructor_id = %s
+        AND ff.form_type = %s
+    GROUP BY fq.question, cif.feedback
+    ORDER BY MIN(fq.id);"""
 
 feedback_submission_data = """
     SELECT COUNT(sfs.id) students_who_voted, X.crediting_students, 
@@ -637,137 +623,78 @@ events_today = """
     where CURRENT_DATE = c.event_value::date;
     """
 
+# Per instructor department and rated question: the mean of the instructors'
+# scores for the question, each the mean points of its scored answers.
 dept_wise_average = """
-     with fb_data(login_id, course_code, dept_name,
-                acad_session, question, q_score, total_votes)
-                as (SELECT u.login_id, x.code as course_code,p.dept_name, x.acad_session, x.question,
-                            sum(x.fbq_pts)/sum(x.votes) q_score,sum(x.votes) total_votes
-                            FROM 
-                        (SELECT COUNT(*) votes, 
-                                COUNT(*) * case 
-                                    when cif.feedback='strongly agree' then 5
-                                    when cif.feedback='agree' then 4
-                                    when cif.feedback='neither agree nor disagree' then 3
-                                    when cif.feedback='disagree' then 2
-                                    when cif.feedback='strongly disagree' then 1
-                                    else 0
-                        end as fbq_pts,
-                        ci.instructor_id as user_id,
-                        ff.form_type, fq.question, cif.feedback,
-                        cif.acad_session, c.title, c.code
-                        FROM public.courseinstructorfeedback cif
-                        JOIN public.feedbackquestion fq ON fq.id = cif.question_id
-                        JOIN public.feedbackform ff ON ff.id = fq.form_id
-                        JOIN public.courseinstructor ci ON ci.id = cif.instructor_id
-                        JOIN public.courseoffering co ON co.id = ci.offering_id
-                        JOIN public.course c ON c.id = co.course_id
-                        WHERE fq.is_text = FALSE
-                        AND ff.form_type = %s
-                        AND cif.acad_session=%s
-                        GROUP BY ci.instructor_id,
-                        ff.form_type , fq.question , cif.feedback , 
-                        cif.acad_session , c.title , c.code
-                        ORDER BY fq.question) x
+    WITH q_scores AS (
+        SELECT ci.instructor_id, c.code, cif.acad_session, fq.question,
+            AVG(cif.points) q_score
+        FROM public.courseinstructorfeedback cif
+        JOIN public.feedbackquestion fq ON fq.id = cif.question_id
+        JOIN public.feedbackform ff ON ff.id = fq.form_id
+        JOIN public.courseinstructor ci ON ci.id = cif.instructor_id
+        JOIN public.courseoffering co ON co.id = ci.offering_id
+        JOIN public.course c ON c.id = co.course_id
+        WHERE fq.is_rated AND cif.points IS NOT NULL
+            AND ff.form_type = %s AND cif.acad_session = %s
+        GROUP BY ci.instructor_id, c.code, cif.acad_session, fq.question)
+    SELECT p.dept_name, q.acad_session, q.question, ROUND(AVG(q.q_score), 2) AS avg_score
+    FROM q_scores q
+    JOIN public.user u ON u.id = q.instructor_id
+    LEFT JOIN public.person p ON p.id = u.person_id
+    GROUP BY p.dept_name, q.acad_session, q.question
+    ORDER BY q.question, avg_score;"""
 
-                        join public.user u on u.id=x.user_id
-                        join public.person p on p.id=u.person_id
-                        GROUP BY x.question, x.user_id, x.code, x.acad_session
-                        having q_score > 0
-                        ORDER BY x.question, dept_name, q_score
-                        )
-                    select dept_name, acad_session, question, 
-                    avg(q_score) as avg_score
-                    from fb_data 
-                    group by dept_name, acad_session, question
-                    order by question, avg_score;"""
-
+# Per instructor and course: the mean of the rated questions' scores, where a
+# question's score is the mean points of its scored answers ("Not applicable"
+# and other unscored answers are left out), and the number of submissions.
 course_wise_faculty_score = """
-        with fb_data(login_id, first_name,last_name,course_code, dept_name,
-                acad_session, question, q_score, total_votes)
-                as (
-                    SELECT u.login_id,u.first_name,u.last_name, x.code as course_code,
-                    p.dept_name, x.acad_session, x.question,
-                    sum(x.fbq_pts)/sum(x.votes) q_score,
-                    sum(x.votes) total_votes
-                FROM (SELECT COUNT(*) votes, 
-                COUNT(*) * case 
-                when cif.feedback='strongly agree' then 5
-                when cif.feedback='agree' then 4
-                when cif.feedback='neither agree nor disagree' then 3
-                when cif.feedback='disagree' then 2
-                when cif.feedback='strongly disagree' then 1
-                else 0
-                end as fbq_pts,
-                ci.instructor_id as user_id,
-                ff.form_type, fq.question, cif.feedback,
-                cif.acad_session, c.title, c.code
-                FROM public.courseinstructorfeedback cif
-                JOIN public.feedbackquestion fq ON fq.id = cif.question_id
-                JOIN public.feedbackform ff ON ff.id = fq.form_id
-                JOIN public.courseinstructor ci ON ci.id = cif.instructor_id
-                JOIN public.courseoffering co ON co.id = ci.offering_id
-                JOIN public.course c ON c.id = co.course_id
-                        WHERE fq.is_text = FALSE
-                        AND ff.form_type = %s
-                        AND cif.acad_session=%s
-                GROUP BY ci.instructor_id,
-                    ff.form_type , fq.question , cif.feedback , 
-                    cif.acad_session , c.title , c.code
-                ORDER BY fq.question) x
+    WITH fb AS (
+        SELECT ci.instructor_id, c.code, cif.acad_session, fq.question, fq.is_rated,
+            cif.points, cif.submission_id
+        FROM public.courseinstructorfeedback cif
+        JOIN public.feedbackquestion fq ON fq.id = cif.question_id
+        JOIN public.feedbackform ff ON ff.id = fq.form_id
+        JOIN public.courseinstructor ci ON ci.id = cif.instructor_id
+        JOIN public.courseoffering co ON co.id = ci.offering_id
+        JOIN public.course c ON c.id = co.course_id
+        WHERE ff.form_type = %s AND cif.acad_session = %s),
+    q_scores AS (
+        SELECT instructor_id, code, acad_session, question, AVG(points) q_score
+        FROM fb
+        WHERE is_rated AND points IS NOT NULL
+        GROUP BY instructor_id, code, acad_session, question),
+    responses AS (
+        SELECT instructor_id, code, acad_session, COUNT(DISTINCT submission_id) responses
+        FROM fb
+        GROUP BY instructor_id, code, acad_session)
+    SELECT u.first_name, u.last_name, r.acad_session, r.code AS course_code, p.dept_name,
+        ROUND(AVG(q.q_score), 2) AS faculty_score, r.responses
+    FROM responses r
+    JOIN public.user u ON u.id = r.instructor_id
+    LEFT JOIN public.person p ON p.id = u.person_id
+    LEFT JOIN q_scores q ON q.instructor_id = r.instructor_id AND q.code = r.code
+        AND q.acad_session = r.acad_session
+    GROUP BY u.id, u.first_name, u.last_name, p.dept_name, r.acad_session, r.code, r.responses
+    ORDER BY p.dept_name, u.first_name, u.last_name, faculty_score;"""
 
-            join public.user u on u.id=x.user_id
-            join public.person p on p.id=u.person_id
-            GROUP BY x.question, x.user_id, x.code, x.acad_session
-            having q_score > 0
-            ORDER BY x.question, dept_name, q_score
-            )
-
-        select  first_name,last_name,acad_session, course_code,dept_name, 
-                ROUND(avg(q_score),4) as faculty_score, total_votes
-        from fb_data
-        group by login_id, acad_session, course_code, total_votes
-        order by dept_name,first_name,last_name,faculty_score;
-    """
-
-que_wise_facfeedbk_score ="""
-        SELECT u.first_name,u.last_name, x.code as course_code,
-            p.dept_name, x.acad_session, x.question,
-            sum(x.fbq_pts)/sum(x.votes) q_score,
-            sum(x.votes) total_votes
-            
-            FROM (SELECT COUNT(*) votes, 
-                    COUNT(*) * case 
-                        when cif.feedback='strongly agree' then 5
-                        when cif.feedback='agree' then 4
-                        when cif.feedback='neither agree nor disagree' then 3
-                        when cif.feedback='disagree' then 2
-                        when cif.feedback='strongly disagree' then 1
-                        else 0
-                    end as fbq_pts,
-                    ci.instructor_id as user_id,
-                    ff.form_type, fq.question, cif.feedback,
-                    cif.acad_session, c.title, c.code
-                FROM public.courseinstructorfeedback cif
-                JOIN public.feedbackquestion fq ON fq.id = cif.question_id
-                JOIN public.feedbackform ff ON ff.id = fq.form_id
-                JOIN public.courseinstructor ci ON ci.id = cif.instructor_id
-                JOIN public.courseoffering co ON co.id = ci.offering_id
-                JOIN public.course c ON c.id = co.course_id
-
-                WHERE fq.is_text = FALSE
-                    AND ff.form_type = %s
-                    AND cif.acad_session= %s
-                GROUP BY ci.instructor_id,
-                    ff.form_type , fq.question , cif.feedback , 
-                    cif.acad_session , c.title , c.code
-                ORDER BY fq.question) x
-
-            join public.user u on u.id=x.user_id
-            join public.person p on p.id=u.person_id
-            GROUP BY x.user_id, x.code, x.question,x.acad_session
-            having q_score > 0
-            ORDER BY  x.code,u.first_name,u.last_name,x.user_id,x.question, dept_name, q_score;
-        """
+# Per instructor, course and rated question: the mean points of the scored
+# answers, the number of scored answers and the number of unscored ones.
+que_wise_facfeedbk_score = """
+    SELECT u.first_name, u.last_name, c.code AS course_code, p.dept_name, cif.acad_session,
+        fq.question, ROUND(AVG(cif.points), 2) AS q_score,
+        COUNT(cif.points) AS scored, COUNT(*) - COUNT(cif.points) AS not_scored
+    FROM public.courseinstructorfeedback cif
+    JOIN public.feedbackquestion fq ON fq.id = cif.question_id
+    JOIN public.feedbackform ff ON ff.id = fq.form_id
+    JOIN public.courseinstructor ci ON ci.id = cif.instructor_id
+    JOIN public.courseoffering co ON co.id = ci.offering_id
+    JOIN public.course c ON c.id = co.course_id
+    JOIN public.user u ON u.id = ci.instructor_id
+    LEFT JOIN public.person p ON p.id = u.person_id
+    WHERE fq.is_rated AND ff.form_type = %s AND cif.acad_session = %s
+    GROUP BY u.id, u.first_name, u.last_name, c.code, p.dept_name, cif.acad_session, fq.question
+    ORDER BY c.code, u.first_name, u.last_name, u.id, MIN(fq.id);"""
 degree_wise_students ="""
         SELECT 
             c.code,

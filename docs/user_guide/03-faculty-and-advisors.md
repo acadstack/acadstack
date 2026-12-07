@@ -193,6 +193,8 @@ Students give feedback anonymously, in the middle and at the end of the session.
 1. Open *My Work → Courses Offered*.
 2. On an offering press **Mid-sem feedback** or **End-sem feedback**.
 
+Each rated question shows the share of each answer and its score: the average points of its scored answers. Answers without points, such as "Not applicable", are counted but left out of the score. Your overall score is the average of the question scores, out of the highest points on the form's scale.
+
 The results are shown only after the dates **Show feedback (midsem)** and **Show feedback (endsem)** in *University → Academic Events*. The academic office and the dean can see the feedback of every instructor.
 
 ## Doctoral committees and progress reports

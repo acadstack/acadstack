@@ -370,6 +370,10 @@ class FeedbackForm(BaseModel):
     is_active = ORM.BooleanField(default=True)
     # END_SEM_FB or MID_SEM_FB
     form_type = ORM.CharField(max_length=45)
+    # The answer scale of the form's rated questions, as listed to the student:
+    # [{"label": "Strongly agree", "points": 5}, ...]. Points None: an answer
+    # that counts as a response but is not scored, such as "Not applicable".
+    rating_levels = BinaryJSONField(default=list)
 
     class Meta:
         indexes = (
@@ -387,6 +391,8 @@ class FeedbackQuestion(BaseModel):
     is_optional = ORM.BooleanField(default=False)
     is_multianswer = ORM.BooleanField(default=False)
     is_text = ORM.BooleanField(default=False)
+    # Answered on the form's rating_levels, and scored; ans_options unused.
+    is_rated = ORM.BooleanField(default=False)
 
     class Meta:
         indexes = (
@@ -403,6 +409,9 @@ class CourseInstructorFeedback(BaseModel):
                                backref='instructor_feedbacks',
                                on_delete='CASCADE')
     feedback = ORM.TextField()
+    # The points of the rating level answered, fixed at submission. None for
+    # unrated questions and for unscored levels.
+    points = ORM.DecimalField(max_digits=6, decimal_places=2, null=True)
     # It will be a uuid string
     submission_id = ORM.CharField(max_length=40)
 

@@ -41,9 +41,10 @@ Component for Creating  Question wise faculty scores.
                 <div class="col-md-1">Acad Session</div>    
                 <div class="col-md-1">Course Code</div>
                 <div class="col-md-2">Department Name</div>
-                <div class="col-md-3">Question</div>
+                <div class="col-md-2">Question</div>
                 <div class="col-md-1">Faculty Score</div>
-                <div class="col-md-1">Total Votes</div>
+                <div class="col-md-1">Scored answers</div>
+                <div class="col-md-1">Not scored</div>
                  <div class="col-md-1" v-if="hasPermission('feedback.reports')">
                      <a class="btn btn-outline-success" :href="`download_quewise_facfeedbk_score/${form.form_type}/${form.acad_session}`">Download CSV</a>
                 </div>
@@ -57,9 +58,10 @@ Component for Creating  Question wise faculty scores.
             <div class="col-md-1">{{s.acad_session}}</div>
             <div class="col-md-1">{{s.course_code}}</div>  
             <div class="col-md-2">{{labelFor(SD.Departments, s.dept_name)}}</div>
-            <div class="col-md-3">{{s.question}}</div>
-            <div class="col-md-1">{{s.q_score}}</div>
-            <div class="col-md-1">{{s.total_votes}}</div>
+            <div class="col-md-2">{{s.question}}</div>
+            <div class="col-md-1">{{s.q_score ?? "-"}}</div>
+            <div class="col-md-1">{{s.scored}}</div>
+            <div class="col-md-1">{{s.not_scored}}</div>
            
             </div>
         </div>

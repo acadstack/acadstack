@@ -100,12 +100,14 @@ _QUESTIONS = [
     "Overall, I am satisfied with the course.",
 ]
 
-# form_type -> (form_name, [(question, ans_options, is_optional, is_text)])
+AGREEMENT_SCALE = [{"label": label, "points": 5 - i} for i, label in enumerate(LIKERT)]
+
+# form_type -> (form_name, rating_levels, [(question, is_rated, is_optional, is_text)])
 FEEDBACK_FORMS = {
-    "MID_SEM_FB": ("Mid-semester course feedback",
-                   [(q, LIKERT, False, False) for q in _QUESTIONS]
-                   + [("Any other comments or suggestions?", [], True, True)]),
-    "END_SEM_FB": ("End-semester course feedback",
-                   [(q, LIKERT, False, False) for q in _QUESTIONS]
-                   + [("Any other comments or suggestions?", [], True, True)]),
+    "MID_SEM_FB": ("Mid-semester course feedback", AGREEMENT_SCALE,
+                   [(q, True, False, False) for q in _QUESTIONS]
+                   + [("Any other comments or suggestions?", False, True, True)]),
+    "END_SEM_FB": ("End-semester course feedback", AGREEMENT_SCALE,
+                   [(q, True, False, False) for q in _QUESTIONS]
+                   + [("Any other comments or suggestions?", False, True, True)]),
 }
