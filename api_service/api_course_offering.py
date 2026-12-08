@@ -56,6 +56,8 @@ def _save_co_categorization(cats, co_id):
         cc_obj = DB.CourseCategory()
         cc_obj.offering = co_id
         C.update_model_skip_unknown(cc_obj, cc)
+        if cc_obj.is_deleted and not (cc_obj.id and cc_obj.id > 0):
+            continue  # added and deleted before it was ever saved
         if not apiVC.entry_years_valid(cc_obj.for_entry_years):
             raise C.AcadStackException("Entry years invalid! Must be a "
                                   "comma separated list of years "

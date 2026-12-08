@@ -171,6 +171,25 @@ CREATE SEQUENCE public.coursecategory_id_seq
 
 ALTER SEQUENCE public.coursecategory_id_seq OWNED BY public.coursecategory.id;
 
+-- The crediting category of an offering that applies to a student of a
+-- program, department and entry year: the row for their program whose entry
+-- years list their year, one for their department rather than for ALL
+-- departments. NULL if no row applies or the entry year is blank. The one rule
+-- for the student record and the enrolment check (api_common.course_category_for)
+-- and the category-wise credit reports (sql_statements.toml).
+CREATE FUNCTION public.course_category_for(p_offering_id bigint, p_degree text,
+                                           p_dept text, p_year_of_entry text)
+RETURNS text LANGUAGE sql STABLE AS $$
+    SELECT cc.category FROM public.coursecategory cc
+    WHERE cc.offering_id = p_offering_id
+      AND cc.degree = p_degree
+      AND cc.dept IN (p_dept, 'ALL')
+      AND NULLIF(p_year_of_entry, '') = ANY(string_to_array(
+              regexp_replace(cc.for_entry_years, '[[:space:]]', '', 'g'), ','))
+    ORDER BY cc.dept = p_dept DESC
+    LIMIT 1
+$$;
+
 CREATE TABLE public.courseenrollment (
     id bigint NOT NULL,
     is_deleted boolean NOT NULL,

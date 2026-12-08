@@ -94,7 +94,7 @@ All the fields you fill are used together, so use fewer to see more. Each result
 Your enrolment is a **request**. It must be approved before you are enrolled (see [Following your enrolment](#following-your-enrolment)).
 
 1. Open *Courses → Courses Offered For Enrolment*, and search for the **Enrolling** or **Running** offerings of the session.
-2. Tick the box in front of each course you want. A course you have already passed has a box you cannot tick.
+2. Tick the box in front of each course you want. A course you have already passed has a box you cannot tick: one you took for credit and got a grade that earns credit. A course you only audited, or passed without earning credit, can be taken again.
 3. Press **Action** at the top of the results and choose the kind of enrolment:
    - **Credit**, the normal choice;
    - **Credit for Minor** or **Credit for Concent.**, for a course you take for a minor or a concentration (ask your advisor which one applies);

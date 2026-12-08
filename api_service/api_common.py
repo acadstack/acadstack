@@ -72,20 +72,14 @@ def entry_years(years):
 
 
 def course_category_for(offering_id, person):
-    """The crediting categorization of the offering that applies to a student:
-    the row for their program whose entry years include their batch, one for
-    their department rather than for ALL departments. None if none applies.
-    The SQL reports choose a row by the same rule (sql_statements.toml,
-    filtered_categorized_credits_enrolled), and saving an offering refuses two
-    rows that a student could match equally (api_course_offering)."""
-    if not person.year_of_entry:
-        return None
-    rows = [r for r in M.CourseCategory.select().where(
-                (M.CourseCategory.offering == offering_id) &
-                (M.CourseCategory.degree == person.degree) &
-                (M.CourseCategory.dept << (person.dept_name, "ALL")))
-            if person.year_of_entry in entry_years(r.for_entry_years)]
-    return min(rows, key=lambda r: r.dept != person.dept_name, default=None)
+    """The crediting category (such as PC) the offering counts as for a
+    student, or None if none applies. The rule is the SQL function
+    course_category_for (0001_baseline.sql), which the category-wise credit
+    reports use too; saving an offering refuses two rows that a student could
+    match equally (api_course_offering)."""
+    return M.db.execute_sql("SELECT public.course_category_for(%s, %s, %s, %s)",
+                            (offering_id, person.degree, person.dept_name,
+                             person.year_of_entry)).fetchone()[0]
 
 
 def current_login_id():

@@ -100,11 +100,14 @@ def test_enrolment_check_uses_the_students_batch(record):
 # ---- saving conflicting categorizations ----
 
 async def save(client, co, *rows):
+    """Saves the offering with categorization rows (dept, category, years) or
+    (dept, category, years, {other fields of the row})."""
     return await json_of(await client.post("/acadstack/co_save", json={
         "id": co.id, "acad_session": co.acad_session, "course": {"id": co.course.id},
         "txn_no": 1, "instructors": [], "course_categories": [
-            {"degree": "BTE", "dept": dept, "category": category, "for_entry_years": years}
-            for dept, category, years in rows]}))
+            {"degree": "BTE", "dept": dept, "category": category, "for_entry_years": years,
+             **(extra[0] if extra else {})}
+            for dept, category, years, *extra in rows]}))
 
 
 @pytest.fixture
@@ -126,3 +129,65 @@ async def test_department_and_all_rows_may_share_years(client, aca):
                       ("CSE", "PE", "2022"))
     assert body["status"] == "OK"
     assert M.CourseCategory.select().count() == 3
+
+
+async def test_rows_deleted_before_they_were_saved_are_dropped(client, aca):
+    # Rows added and then deleted in the form are neither stored nor checked:
+    # one would conflict with PC, the other has invalid years.
+    body = await save(client, aca, ("CSE", "PC", "2023"),
+                      ("CSE", "PE", "2023", {"is_deleted": True}),
+                      ("CSE", "PE", "20x", {"is_deleted": True}))
+    assert body["status"] == "OK"
+    assert [c.category for c in M.CourseCategory.select()] == ["PC"]
+
+
+# ---- the credit bounds of the category-wise credit reports ----
+
+@pytest.mark.parametrize("min_credits, max_credits", [("-", "-"), ("0", "-"), ("-", "100")])
+async def test_earned_credit_report_takes_unset_credit_bounds(client, auth, record,
+                                                              min_credits, max_credits):
+    await auth.login("aca")
+    body = await json_of(await client.post("/acadstack/earned_credit_check", json={
+        "acad_session": SESSION, "degree": "-", "dept_name": "-", "course_type": "-",
+        "for_year": "-", "min_credits": min_credits, "max_credits": max_credits}))
+    assert body["status"] == "OK"
+    [row] = body["body"]["data"]
+    assert _credits(row["credits"], ",") == EXPECTED
+
+
+@pytest.mark.parametrize("bounds", ["-/-", "0/-", "-/100"])
+async def test_category_credits_download_takes_unset_credit_bounds(client, auth, record,
+                                                                   bounds):
+    await auth.login("aca")
+    res = await client.get(f"/acadstack/download_catwise_earned_credits/{SESSION}"
+                           f"/BTE/-/-/-/{bounds}")
+    cat_credits = (await res.get_data(as_text=True)).splitlines()[1].split(",")[0]
+    assert _credits(cat_credits, "|") == EXPECTED
+
+
+# ---- a student without an entry year ----
+
+async def test_a_student_without_an_entry_year_has_no_category(client, auth, db,
+                                                               grading_schemes):
+    # "2023," splits into "2023" and an empty item, which must not match a
+    # blank entry year in the reports any more than in the student record.
+    make_user("aca", role="ACA")
+    stu = make_user("stu", role="STU", org_id="CSB1001", degree="BTE", dept_name="CSE",
+                    year_of_entry="")
+    co = make_offering("CS205", acad_session=SESSION, status="F")
+    categorize(co, ("CSE", "PC", "2023,"))
+    enrol(stu, co, grade="A")
+    await auth.login("aca")
+
+    body = await json_of(await client.get(f"/acadstack/get_student_academics/{stu.id}"))
+    [course] = body["body"]["enrollments"]["C"]["enrollments"][SESSION]["courses"]
+    assert course.get("cc_category") is None
+
+    body = await json_of(await client.post("/acadstack/earned_credit_check", json={
+        "acad_session": SESSION, "degree": "-", "dept_name": "-", "course_type": "-",
+        "for_year": "-"}))
+    [row] = body["body"]["data"]
+    assert _credits(row["credits"], ",") == {"UnCat": 4}
+
+    allowed, msg = VAL.validate_course_categorization(co, stu.id)
+    assert allowed == [] and "not offered" in msg

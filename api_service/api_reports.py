@@ -132,9 +132,9 @@ def __get_earned_credit_data(form_data):
     if course_type == "-":
        course_type = ""
     if min_cr == "-":
-       min_cr = ""
+       min_cr = 0
     if max_cr == "-":
-       max_cr = ""
+       max_cr = 9999
        
     if acad_session and not apiVC.academic_session_valid(acad_session):
         raise C.AcadStackException("Unknown academic session.")
