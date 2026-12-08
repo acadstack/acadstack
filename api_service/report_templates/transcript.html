@@ -27,6 +27,7 @@
         table.summary { margin-top: 0; page-break-inside: avoid; }
         table.summary td { border: 1.5px solid #000; border-top: none; padding: 4px 6px; }
         table.summary td.subject { white-space: nowrap; }
+        table.summary td.earned { white-space: nowrap; }
     </style>
 </head>
 <body>
@@ -72,6 +73,23 @@
             {% for s in semesters %}<td>{{ "%.2f" | format(s.sgpa) }}</td>{% endfor %}
             <td class="subject">{% if passed_in %}Passed in : {{ passed_in }}{% endif %}</td></tr>
     </table>
+    {% if requirements %}
+    <table class="summary">
+        {% if requirements.defined %}
+        {% set r = requirements %}
+        <tr><td class="subject" colspan="{{ r.categories | length + 3 }}">DEGREE REQUIREMENTS :
+            {{ "MET" if r.met else "NOT MET" }}</td></tr>
+        <tr><td style="width: 18%">CREDITS</td>
+            {% for c in r.categories %}<td>{{ c.label | upper }}</td>{% endfor %}
+            <td>AUDIT</td><td>TOTAL</td></tr>
+        <tr><td>EARNED / REQUIRED</td>
+            {% for line in r.categories + [r.audit, r.total] %}<td class="earned">{{ num(line.earned) }} / {{ num(line.required) }}</td>{% endfor %}</tr>
+        {% else %}
+        <tr><td class="subject">DEGREE REQUIREMENTS : not defined for {{ degree | upper }} /
+            {{ dept_name | upper }} / batch {{ requirements.batch }}</td></tr>
+        {% endif %}
+    </table>
+    {% endif %}
 </body>
 </html>
 {% endautoescape %}

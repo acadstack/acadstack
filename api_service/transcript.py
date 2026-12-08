@@ -131,6 +131,63 @@ def cumulative_gpa(sessions, rules):
     return results
 
 
+def batch_range(req):
+    """The first and last entry year of a degree requirement set, as numbers; a
+    range without a start or end is open at that end."""
+    lo, hi = req["from_year"], req["until_year"]
+    return (-math.inf if lo is None else int(lo), math.inf if hi is None else int(hi))
+
+
+def resolve_requirement(reqs, degree, dept, year_of_entry):
+    """The degree requirement set for a student of this program, department and
+    entry year: one for the department beats one for ALL departments. None if
+    no set's batch range holds the year, or the student has no entry year (a
+    4-digit year)."""
+    if not (year_of_entry or "").isdigit():
+        return None
+    year = int(year_of_entry)
+    matches = [r for r in reqs if r["degree"] == degree and r["dept"] in (dept, "ALL") and
+               batch_range(r)[0] <= year <= batch_range(r)[1]]
+    return next((r for r in matches if r["dept"] == dept), None) or \
+        next((r for r in matches if r["dept"] == "ALL"), None)
+
+
+def _line(required, earned):
+    earned = round(earned, 2)
+    return {"required": required, "earned": earned, "met": earned >= required}
+
+
+def requirement_status(req, rows, courses_of, rules):
+    """How far a student's record meets a degree requirement set.
+
+    rows: the transcript's course rows (semester_view), each course once with
+    its best attempt; a row's credits count in the total, and under its course
+    type (cc_category) if it has one, when it earned credit. courses_of:
+    {session: course rows}, of which the confirmed audit enrolments count
+    toward the audit credits, each course once, when their grade earns credit
+    under the session's grade rules (rules: {session: grade rules}).
+
+    Returns the total, audit and per-course-type lines ({required, earned,
+    met}) and whether all are met."""
+    earned = [r for r in rows if r["cleared"]]
+    by_type = {}
+    for r in earned:
+        if r.get("cc_category"):
+            by_type[r["cc_category"]] = by_type.get(r["cc_category"], 0) + r["credit"]
+    audited = {c["code"]: course_credits(c) for s, courses in courses_of.items()
+               for c in courses
+               if c["enrol_type"] == "A" and c["enrol_status"] == "ENRO" and
+               rules[s].get(c["grade"], {}).get("earns_credit")}
+    status = {
+        "total": _line(req["min_total_credits"], sum(r["credit"] for r in earned)),
+        "audit": _line(req["min_audit_credits"], sum(audited.values())),
+        "categories": [dict(_line(c["min_credits"], by_type.get(c["category"], 0)),
+                            category=c["category"]) for c in req["categories"]]}
+    status["met"] = all(line["met"] for line in
+                        (status["total"], status["audit"], *status["categories"]))
+    return status
+
+
 def roman(n):
     """n (1 or more) in Roman numerals, as grade cards number semesters."""
     out = ""

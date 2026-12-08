@@ -196,6 +196,13 @@
         "group": "Credits & grading"
     },
     {
+        "label": "Degree Requirements",
+        "href": "#/degree.requirements",
+        "perm": "settings.manage",
+        "menu": "University",
+        "group": "Credits & grading"
+    },
+    {
         "label": "Lists",
         "href": "#/lists",
         "perm": "settings.manage",

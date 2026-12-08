@@ -26,7 +26,7 @@ The table shows the roles of a **new installation**. Your university can change 
 | Research Section (RES) | Research office | Look-ups, *Courses* (view, create), *Reports*, *PhD*. |
 | Placement Cell (PLA) | Placement office | Look-ups, course lists, *Reports* on credits and enrolments. |
 | Guest (GUE) | Visitors | Look-ups, course lists, attendance view, some *Reports*. |
-| Superuser (SUP) | The administrator | Set-up items: *University → Lists, Settings, Roles & Permissions, Grading Scheme*, and *Users* and *Courses* items to load data. See [Setting up AcadStack for your university](../university_setup.md). |
+| Superuser (SUP) | The administrator | Set-up items: *University → Lists, Settings, Roles & Permissions, Grading Scheme, Degree Requirements*, and *Users* and *Courses* items to load data. See [Setting up AcadStack for your university](../university_setup.md). |
 
 The administrator can see and change exactly what each role may do in *University → Roles & Permissions*.
 
