@@ -75,7 +75,8 @@ _REQUIREMENT_KEYS = {"name", "degree", "dept", "from_year", "until_year",
 
 
 def _credits_valid(v):
-    return type(v) in (int, float) and math.isfinite(v) and v >= 0
+    # At most 2 decimals, as earned credits are rounded (transcript.course_credits)
+    return type(v) in (int, float) and math.isfinite(v) and v >= 0 and round(v, 2) == v
 
 
 def _degree_requirements_valid(v):

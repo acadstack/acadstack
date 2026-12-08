@@ -297,14 +297,16 @@ For each set you choose:
 - **Name**, for your own reference.
 - **Program** and **Department**. `ALL` makes the set apply to every department of the program. A set for the student's own department beats one for `ALL`.
 - **From batch** and **Until batch**: the entry years (`year_of_entry`) the set applies to. Leave either blank for no limit. A student is held to the set of their batch, so when the rules change, add a new set from the first batch they apply to and end the old one at the batch before. Two sets of the same program and department may not share a batch; such a save is refused.
-- **Minimum total credits**, **Minimum audit credits**, and a minimum for each course type.
+- **Minimum total credits**, **Minimum audit credits**, and a minimum for each course type, with at most 2 decimals.
+
+Hiding a program, department or course type in *Lists* leaves the sets that already use it as they are, and they can still be saved. A new set cannot choose a hidden item.
 
 How credits are counted:
 
-- A credit course counts once, however often it was taken, when its grade earns credit under the grading scheme. The course counts under the course type its offering is categorised as for the student (the offering's *Crediting Categorization*). A course without a type counts only in the total. Credits beyond a type's minimum do not make up for another type.
-- An audited course counts toward the audit credits when its grade earns credit (the **Earns credit** box of the grading scheme). The default scheme ticks it on NP for UG programs only.
+- A credit course counts once, however often it was taken, when its grade earns credit under the grading scheme. The course counts under the course type its offering is categorised as for the student (the offering's *Crediting Categorization*). If the attempt that counts was in an offering not categorised for the student, such as a repeat in a summer term, the course keeps the type of the student's latest other attempt that has one. A course without a type counts only in the total. Credits beyond a type's minimum do not make up for another type.
+- An audited course counts toward the audit credits when its grade earns credit (the **Earns credit** box of the grading scheme). The default scheme ticks it on NP for UG programs only. An audited course whose credits are not known counts 0.
 - A student's own copy counts only the results it shows.
-- When no set applies to the student, the row says that degree requirements are not defined for their program, department and batch.
+- When the student's program has sets but none applies to their department and batch, the row says that degree requirements are not defined for their program, department and batch. A program with no set gets no row.
 
 Buttons: **New set**, **Copy set**, **Delete set**, **Add course type** and, at the top, **Save**. Nothing is stored until you press **Save**.
 

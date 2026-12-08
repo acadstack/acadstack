@@ -105,6 +105,22 @@ def test_a_failed_course_earns_nothing_in_its_type():
     assert status["categories"][0]["earned"] == 0 and status["total"]["earned"] == 0
 
 
+def test_a_repeat_in_an_uncategorised_offering_keeps_the_earlier_type():
+    # Failed as program core, passed in an offering not categorised for the student
+    _, status = status_of(req(PC=4), {S1: [typed("CS102", "F", 4, "PC")],
+                                      S2: [typed("CS102", "B", 4)]})
+    assert status["categories"][0] == {"category": "PC", "required": 4, "earned": 4,
+                                       "met": True}
+
+
+def test_an_audited_course_without_credits_counts_nothing():
+    _, status = status_of(req(audit=2), {S1: [typed("CS101", "A", 4),
+                                              typed("NCC100", "NP", None, enrol_type="A")],
+                                         S2: []})
+    assert status["audit"] == {"required": 2, "earned": 0, "met": False}
+    assert status["total"]["earned"] == 4
+
+
 # ---- saving the setting ----
 
 @pytest.fixture
@@ -154,13 +170,35 @@ async def test_sets_that_do_not_fit_are_refused(client, sup, value, error):
 @pytest.mark.parametrize("change", [
     {"name": " "}, {"from_year": "23"}, {"until_year": 2023}, {"min_total_credits": -1},
     {"min_audit_credits": "4"}, {"categories": [{"category": "PC", "min_credits": 1}] * 2},
-    {"extra": 1},
+    {"extra": 1}, {"min_total_credits": 0.125},
+    {"categories": [{"category": "PC", "min_credits": 1.005}]},
 ], ids=["blank name", "short year", "year as number", "negative credits",
-        "credits as text", "type twice", "unknown key"])
+        "credits as text", "type twice", "unknown key", "three decimals",
+        "three decimals in a type"])
 async def test_sets_of_the_wrong_shape_are_refused(client, sup, change):
     body = await save(client, [dict(req(), **change)])
     assert body["status"] == "ERROR"
     assert settings.get("degree_requirements") == []
+
+
+async def test_a_hidden_item_a_stored_set_uses_still_saves(client, sup):
+    M.VocabItem.create(vocab="Degrees", code="BTE_MC", label="B.Tech (M&C)",
+                       attrs={"level": "UG"})
+    stored = [req("mc", degree="BTE_MC", dept="ALL", PC=80), req("cse", total=150)]
+    assert (await save(client, stored))["status"] == "OK"
+    for code in ("BTE_MC", "PC"):
+        M.VocabItem.update(is_deleted=True).where(M.VocabItem.code == code).execute()
+    changed = [stored[0], req("cse", total=155)]
+    body = await save(client, changed)
+    assert body["status"] == "OK"
+    assert settings.get("degree_requirements") == changed
+
+
+async def test_a_new_set_may_not_use_a_hidden_item(client, sup):
+    M.VocabItem.create(vocab="Degrees", code="BTE_MC", label="B.Tech (M&C)",
+                       attrs={"level": "UG"}, is_deleted=True)
+    body = await save(client, [req("mc", degree="BTE_MC")])
+    assert body["status"] == "ERROR" and "unknown program BTE_MC" in body["body"]
 
 
 async def test_sets_for_different_departments_may_share_batches(client, sup):
@@ -250,6 +288,15 @@ async def test_transcript_says_when_no_set_applies(client, auth, record, html_of
     await transcript(client, auth, "aca")
     assert ("DEGREE REQUIREMENTS : not defined for B.TECH / COMPUTER SCIENCE / batch 2023"
             in html_of[0])
+
+
+@pytest.mark.parametrize("value", [[], [req(degree="MTE", total=12)]],
+                         ids=["no sets", "sets of another program only"])
+async def test_transcript_has_no_requirements_row_without_a_set_for_the_program(
+        client, auth, record, html_of, value):
+    settings.save("degree_requirements", value)
+    await transcript(client, auth, "aca")
+    assert "CS101" in html_of[0] and "DEGREE REQUIREMENTS" not in html_of[0]
 
 
 async def test_minor_transcript_has_no_requirements_row(client, auth, record, html_of):

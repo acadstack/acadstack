@@ -157,24 +157,42 @@ def _line(required, earned):
     return {"required": required, "earned": earned, "met": earned >= required}
 
 
+def _audit_credits(course):
+    """The credits of an audited course, or 0 if they are not known: an audit
+    course without credits must not stop the transcript."""
+    try:
+        return course_credits(course)
+    except AcadStackException:
+        logging.warning(f"Credits missing for audited course {course['code']}; counted as 0.")
+        return 0
+
+
 def requirement_status(req, rows, courses_of, rules):
     """How far a student's record meets a degree requirement set.
 
     rows: the transcript's course rows (semester_view), each course once with
     its best attempt; a row's credits count in the total, and under its course
-    type (cc_category) if it has one, when it earned credit. courses_of:
-    {session: course rows}, of which the confirmed audit enrolments count
-    toward the audit credits, each course once, when their grade earns credit
-    under the session's grade rules (rules: {session: grade rules}).
+    type when it earned credit. The type is the attempt's own (cc_category);
+    an attempt in an offering not categorised for the student, such as a
+    repeat in a summer term, takes that of the latest other attempt that has
+    one. courses_of: {session: course rows}, sessions in date order, of which
+    the confirmed audit enrolments count toward the audit credits, each course
+    once, when their grade earns credit under the session's grade rules
+    (rules: {session: grade rules}); an audited course without credits counts 0.
 
     Returns the total, audit and per-course-type lines ({required, earned,
     met}) and whether all are met."""
+    category_of = {c["code"]: c["cc_category"] for courses in courses_of.values()
+                   for c in courses
+                   if c["enrol_type"] in CREDIT_ENROL_TYPES and c["enrol_status"] == "ENRO"
+                   and c.get("cc_category")}
     earned = [r for r in rows if r["cleared"]]
     by_type = {}
     for r in earned:
-        if r.get("cc_category"):
-            by_type[r["cc_category"]] = by_type.get(r["cc_category"], 0) + r["credit"]
-    audited = {c["code"]: course_credits(c) for s, courses in courses_of.items()
+        category = r.get("cc_category") or category_of.get(r["code"])
+        if category:
+            by_type[category] = by_type.get(category, 0) + r["credit"]
+    audited = {c["code"]: _audit_credits(c) for s, courses in courses_of.items()
                for c in courses
                if c["enrol_type"] == "A" and c["enrol_status"] == "ENRO" and
                rules[s].get(c["grade"], {}).get("earns_credit")}

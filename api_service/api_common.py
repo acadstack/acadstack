@@ -350,13 +350,19 @@ def check_degree_requirements(reqs):
     """Raises ValueError if a value for the degree_requirements setting names a
     program, department or course type not in its list, has a batch range that
     ends before it starts, or has two sets of the same program and department
-    whose batch ranges overlap (so a student matches at most one). A value of
-    the wrong shape is left for settings.save to refuse."""
+    whose batch ranges overlap (so a student matches at most one). A code
+    hidden in its list is accepted if the stored value already uses it, so
+    that hiding, say, a discontinued program leaves its sets savable. A value
+    of the wrong shape is left for settings.save to refuse."""
     if not ST.SETTINGS["degree_requirements"][1](reqs):
         return
+    stored = ST.get("degree_requirements")
     codes = {v: {r.code for r in M.VocabItem.select(M.VocabItem.code)
                  .where((M.VocabItem.vocab == v) & (M.VocabItem.is_deleted == False))}
              for v in ("Degrees", "Departments", "CourseTypes")}
+    codes["Degrees"] |= {r["degree"] for r in stored}
+    codes["Departments"] |= {r["dept"] for r in stored}
+    codes["CourseTypes"] |= {c["category"] for r in stored for c in r["categories"]}
     seen = []
     for r in reqs:
         name = r["name"]

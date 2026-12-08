@@ -268,11 +268,14 @@ def _photo_data_uri(stu):
 def _requirements(stu, perf, courses, rules):
     """How far the student's transcript rows (courses) meet the degree
     requirement set for their program, department and batch
-    (transcript.requirement_status), with each course type's label; or, if no
-    set applies, {"defined": False} and the batch."""
+    (transcript.requirement_status), with each course type's label; if the
+    program has sets but none applies, {"defined": False} and the batch; None
+    if the program has no set, so the transcript says nothing about them."""
     person = stu.person
-    req = TR.resolve_requirement(ST.get("degree_requirements"), person.degree,
-                                 person.dept_name, person.year_of_entry)
+    reqs = ST.get("degree_requirements")
+    if not any(r["degree"] == person.degree for r in reqs):
+        return None
+    req = TR.resolve_requirement(reqs, person.degree, person.dept_name, person.year_of_entry)
     if req is None:
         return {"defined": False, "batch": person.year_of_entry or "-"}
     status = TR.requirement_status(
@@ -306,7 +309,9 @@ async def download_transcript(entry_no, enrol_type):
         # Degree requirements are set for the regular degree only, not for a
         # minor or concentration.
         if enrol_type == "C":
-            data["requirements"] = _requirements(stu, perf, courses, rules)
+            requirements = _requirements(stu, perf, courses, rules)
+            if requirements is not None:
+                data["requirements"] = requirements
         # Passed in: the session of the last course cleared, once all are
         if all(c["cleared"] for c in courses):
             data["passed_in"] = max((c["passed_in"] for c in courses),

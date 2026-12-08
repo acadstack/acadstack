@@ -38,7 +38,7 @@ transcript ends with how far the student meets their set.
         </div>
 
         <p v-if="loaded && !req" class="text-muted">
-          No degree requirements yet. Transcripts say that requirements are not defined until a set applies.
+          No degree requirements yet. Transcripts of a program without a set say nothing about requirements.
         </p>
 
         <template v-if="req">
@@ -50,13 +50,13 @@ transcript ends with how far the student meets their set.
             <div class="col-md-2">
               <label for="reqDegree" class="form-label">Program</label>
               <select id="reqDegree" class="form-select" v-model="req.degree">
-                <option v-for="d in items('Degrees')" :key="d.id" :value="d.id">{{ d.value }}</option>
+                <option v-for="d in options('Degrees', req.degree)" :key="d.id" :value="d.id">{{ d.value }}</option>
               </select>
             </div>
             <div class="col-md-2">
               <label for="reqDept" class="form-label">Department</label>
               <select id="reqDept" class="form-select" v-model="req.dept">
-                <option v-for="d in items('Departments')" :key="d.id" :value="d.id">{{ d.value }}</option>
+                <option v-for="d in options('Departments', req.dept)" :key="d.id" :value="d.id">{{ d.value }}</option>
               </select>
             </div>
             <div class="col-md-2">
@@ -73,11 +73,11 @@ transcript ends with how far the student meets their set.
           <div class="row mb-3">
             <div class="col-md-3">
               <label for="reqTotal" class="form-label">Minimum total credits</label>
-              <input id="reqTotal" type="number" step="any" min="0" class="form-control" v-model="req.min_total_credits" />
+              <input id="reqTotal" type="number" step="0.01" min="0" class="form-control" v-model="req.min_total_credits" />
             </div>
             <div class="col-md-3">
               <label for="reqAudit" class="form-label">Minimum audit credits</label>
-              <input id="reqAudit" type="number" step="any" min="0" class="form-control" v-model="req.min_audit_credits" />
+              <input id="reqAudit" type="number" step="0.01" min="0" class="form-control" v-model="req.min_audit_credits" />
             </div>
           </div>
 
@@ -89,11 +89,11 @@ transcript ends with how far the student meets their set.
           <div class="row row-striped mb-1" v-for="(c, i) in req.categories" :key="i">
             <div class="col-md-4">
               <select class="form-select form-select-sm" v-model="c.category">
-                <option v-for="t in items('CourseTypes')" :key="t.id" :value="t.id">{{ t.value }} ({{ t.id }})</option>
+                <option v-for="t in options('CourseTypes', c.category)" :key="t.id" :value="t.id">{{ t.value }} ({{ t.id }})</option>
               </select>
             </div>
             <div class="col-md-2">
-              <input type="number" step="any" min="0" class="form-control form-control-sm" v-model="c.min_credits" />
+              <input type="number" step="0.01" min="0" class="form-control form-control-sm" v-model="c.min_credits" />
             </div>
             <div class="col-md-1">
               <button type="button" class="btn btn-sm btn-outline-danger" title="Remove course type"
@@ -107,9 +107,10 @@ transcript ends with how far the student meets their set.
           </button>
           <p class="text-muted mt-3 mb-0">
             A course counts when its grade earns credit, once however often it was taken, under the course type its
-            offering is categorised as for the student. A course without a type counts only in the total. Audit credits
-            are those of audited courses whose grade earns credit. Two sets of the same program and department may not
-            share a batch.
+            offering is categorised as for the student; a repeat in an offering not categorised for them keeps the type
+            of an earlier attempt. A course without a type counts only in the total. Audit credits are those of audited
+            courses whose grade earns credit. Two sets of the same program and department may not share a batch.
+            Credits have at most 2 decimals.
           </p>
         </template>
       </div>
@@ -135,6 +136,13 @@ export default {
     // The items of a list, without its -Select- entry.
     items(list) {
       return (this.SD[list] || []).filter(e => e.id);
+    },
+    // The items of a list, with the current value marked hidden if it has been
+    // hidden in Lists since, so that a stored set still shows it.
+    options(list, current) {
+      const items = this.items(list);
+      return current && !items.some(e => e.id == current)
+        ? [{ id: current, value: `${current} (hidden)` }, ...items] : items;
     },
     apply(body) {
       const value = body.find(s => s.key == "degree_requirements").value;
@@ -164,7 +172,7 @@ export default {
     // (settings._degree_requirements_valid); "" if none. The codes and batch
     // overlaps are checked when saving.
     problem(value) {
-      const credits = n => Number.isFinite(n) && n >= 0;
+      const credits = n => Number.isFinite(n) && n >= 0 && Math.round(n * 100) / 100 === n;
       for (const r of value) {
         const at = `Set ${r.name.trim() || "(unnamed)"}`;
         if (!r.name.trim()) return "Every set needs a name.";
@@ -172,13 +180,13 @@ export default {
         for (const y of [r.from_year, r.until_year]) {
           if (y !== null && !/^\d{4}$/.test(y)) return `${at}: a batch is a 4-digit year.`;
         }
-        if (!credits(r.min_total_credits) || !credits(r.min_audit_credits)) return `${at}: credits must be 0 or more.`;
+        if (!credits(r.min_total_credits) || !credits(r.min_audit_credits)) return `${at}: credits must be 0 or more, with at most 2 decimals.`;
         const seen = new Set();
         for (const c of r.categories) {
           if (!c.category) return `${at}: choose each course type.`;
           if (seen.has(c.category)) return `${at}: course type ${c.category} is listed twice.`;
           seen.add(c.category);
-          if (!credits(c.min_credits)) return `${at}, ${c.category}: credits must be 0 or more.`;
+          if (!credits(c.min_credits)) return `${at}, ${c.category}: credits must be 0 or more, with at most 2 decimals.`;
         }
       }
       return "";
