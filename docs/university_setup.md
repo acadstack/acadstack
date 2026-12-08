@@ -295,15 +295,15 @@ A requirement set states the credits a degree requires: a minimum in total, a mi
 For each set you choose:
 
 - **Name**, for your own reference.
-- **Program** and **Department**. `ALL` makes the set apply to every department of the program. A set for the student's own department beats one for `ALL`.
+- **Program** and **Department**. `ALL` makes the set apply to every department of the program. A set for the student's own department beats one for `ALL`, and the two may cover the same batches. For example, with one set for `ALL` and one for `CSE`, CSE students are held to the CSE set and the students of every other department to the `ALL` set. The two sets are not combined: the department's set applies alone, with its own minimums and course types. For a batch the department's set does not cover, its students are held to the `ALL` set if that covers it.
 - **From batch** and **Until batch**: the entry years (`year_of_entry`) the set applies to. Leave either blank for no limit. A student is held to the set of their batch, so when the rules change, add a new set from the first batch they apply to and end the old one at the batch before. Two sets of the same program and department may not share a batch; such a save is refused.
-- **Minimum total credits**, **Minimum audit credits**, and a minimum for each course type, with at most 2 decimals.
+- **Minimum total credits**, **Minimum audit credits**, and a minimum for each course type, with at most 2 decimals. Course types are optional. A set without any checks only the total and audit credits, and the transcript row shows only those two. A set without course types whose two minimums are 0 is met by every student it applies to.
 
 Hiding a program, department or course type in *Lists* leaves the sets that already use it as they are, and they can still be saved. A new set cannot choose a hidden item.
 
 How credits are counted:
 
-- A credit course counts once, however often it was taken, when its grade earns credit under the grading scheme. The course counts under the course type its offering is categorised as for the student (the offering's *Crediting Categorization*). If the attempt that counts was in an offering not categorised for the student, such as a repeat in a summer term, the course keeps the type of the student's latest other attempt that has one. A course without a type counts only in the total. Credits beyond a type's minimum do not make up for another type.
+- A credit course counts once, however often it was taken, when its grade earns credit under the grading scheme. The course counts under the course type its offering is categorised as for the student (the offering's *Crediting Categorization*). If the attempt that counts was in an offering not categorised for the student, such as a repeat in a summer term, the course keeps the type of the student's latest other attempt that has one. A course without a type counts only in the total, and so does a course of a type the set does not list. Credits beyond a type's minimum do not make up for another type.
 - An audited course counts toward the audit credits when its grade earns credit (the **Earns credit** box of the grading scheme). The default scheme ticks it on NP for UG programs only. An audited course whose credits are not known counts 0.
 - A student's own copy counts only the results it shows.
 - When the student's program has sets but none applies to their department and batch, the row says that degree requirements are not defined for their program, department and batch. A program with no set gets no row.
