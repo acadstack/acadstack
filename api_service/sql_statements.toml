@@ -298,11 +298,11 @@ WITH category_credits AS (
     JOIN public.courseoffering co ON co.id = ce.course_offering_id
     JOIN public.course c ON c.id = co.course_id
     LEFT JOIN public.vocabitem lv ON lv.vocab = 'Degrees' AND lv.code = p.degree
-    LEFT JOIN public.coursecategory cc 
-        ON cc.offering_id = ce.course_offering_id
-        AND cc.degree = p.degree
-        AND (cc.dept = p.dept_name OR cc.dept = 'ALL')
-        AND (cc.for_entry_years ~ %s)
+    -- The category the offering counts as for the student (0001_baseline.sql)
+    LEFT JOIN LATERAL (
+        SELECT public.course_category_for(ce.course_offering_id, p.degree,
+                                          p.dept_name, p.year_of_entry) AS category
+    ) cc ON TRUE
     WHERE ce.enrol_status = 'ENRO'
       AND ce.enrol_type IN ('C', 'CC', 'CM')
       AND (p.year_of_entry = %s OR %s = '')
@@ -790,11 +790,11 @@ WITH base_credits AS (
     JOIN public.courseoffering co ON co.id = ce.course_offering_id
     JOIN public.course c ON c.id = co.course_id
     LEFT JOIN public.vocabitem lv ON lv.vocab = 'Degrees' AND lv.code = p.degree
-    LEFT JOIN public.coursecategory cc 
-      ON cc.offering_id = ce.course_offering_id
-      AND cc.degree = p.degree
-      AND (cc.dept = p.dept_name OR cc.dept = 'ALL')
-      AND (cc.for_entry_years ~ %s)
+    -- The category the offering counts as for the student (0001_baseline.sql)
+    LEFT JOIN LATERAL (
+        SELECT public.course_category_for(ce.course_offering_id, p.degree,
+                                          p.dept_name, p.year_of_entry) AS category
+    ) cc ON TRUE
     WHERE ce.enrol_status = 'ENRO'
       AND ce.enrol_type IN ('C', 'CC', 'CM')
       AND (p.year_of_entry = %s OR %s = '')

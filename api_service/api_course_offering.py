@@ -56,6 +56,8 @@ def _save_co_categorization(cats, co_id):
         cc_obj = DB.CourseCategory()
         cc_obj.offering = co_id
         C.update_model_skip_unknown(cc_obj, cc)
+        if cc_obj.is_deleted and not (cc_obj.id and cc_obj.id > 0):
+            continue  # added and deleted before it was ever saved
         if not apiVC.entry_years_valid(cc_obj.for_entry_years):
             raise C.AcadStackException("Entry years invalid! Must be a "
                                   "comma separated list of years "
@@ -73,6 +75,26 @@ def _save_co_categorization(cats, co_id):
                 raise IntegrityError("Could not update DB. Please try reloading.")
         else:
             apiVC.save_entity(cc_obj)
+    _check_categorization_conflicts(co_id)
+
+
+def _check_categorization_conflicts(co_id):
+    """Raises AcadStackException if two crediting categorizations of the
+    offering are for the same program and department and share an entry year,
+    so that a student of that year would match both (see
+    api_common.course_category_for). One for a department and one for ALL may
+    share years: the department's applies to its students."""
+    rows = list(DB.CourseCategory.select().where(DB.CourseCategory.offering == co_id))
+    for i, a in enumerate(rows):
+        for b in rows[i + 1:]:
+            shared = set(apiVC.entry_years(a.for_entry_years)) & \
+                set(apiVC.entry_years(b.for_entry_years))
+            if (a.degree, a.dept) == (b.degree, b.dept) and shared:
+                raise C.AcadStackException(
+                    f"Crediting categorizations {a.category} and {b.category} are both for "
+                    f"{a.degree}, {a.dept} and entry year {', '.join(sorted(shared))}: a "
+                    "student counts a course under one category only. Remove the year from "
+                    "one of them.")
 
 
 def _eval_components_json(co):

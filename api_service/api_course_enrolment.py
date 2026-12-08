@@ -183,32 +183,14 @@ def __fetch_student_enrollments_data(enrols, include_attendance, hide_undeclared
         # Fetch the student's user/profile info
         stud = DB.User.select(DB.User, DB.Person).join(DB.Person, DB.ORM.JOIN.LEFT_OUTER)\
             .where(DB.User.id == se.student_id)
-
-        if stud:
-            st_year_of_entry = stud[0].person.year_of_entry
-            st_dept_name = stud[0].person.dept_name
-            st_degree = stud[0].person.degree
-        else:
+        if not stud:
             raise AcadStackException("User not found for student. UserId="
                                 f"{se.student_id}")
 
-        # Fetch course categorization info applicable to the student; it is
-        # chosen by entry year, so a student without one has none.
-        cat_info = DB.CourseCategory.select(). \
-            join(DB.CourseOffering).\
-            where(
-            (DB.CourseCategory.offering == se.course_offering.id) &
-            (DB.CourseCategory.degree == st_degree)&
-            (DB.CourseCategory.dept << (st_dept_name, 'ALL')) &
-            (DB.CourseCategory.for_entry_years.contains(st_year_of_entry))) \
-            if st_year_of_entry else []
-
-        if cat_info:
-           for cat in cat_info:
-               my_course["cc_category"] = cat.category
-               if cat.dept == st_dept_name :
-                  my_course["cc_category"] = cat.category
-                  break
+        # The course type the offering counts as for the student
+        cat = apiVC.course_category_for(se.course_offering.id, stud[0].person)
+        if cat:
+            my_course["cc_category"] = cat
         else:
             logging.warning("Course categorization not found. CO id="
                             f"{se.course_offering.id}")
@@ -471,9 +453,13 @@ async def get_passed_courses(user_id):
             rules = apiVC.grading_rules(apiVC.degree_level(stu.person.degree),
                                         {se.course_offering.acad_session for se in enrols})
             for se in enrols:
-                # Passed: a grade counted in the CGPA, or credit without a GPA
+                # Passed: a confirmed credit enrolment whose grade earns credit.
+                # An audit pass (NP) or a grade that earns no credit, such as
+                # NP for PG or S for PhD, leaves the course open to take again.
+                if se.enrol_status != "ENRO" or se.enrol_type not in TR.CREDIT_ENROL_TYPES:
+                    continue
                 rule = rules[se.course_offering.acad_session].get(se.grade.strip().upper(), {})
-                if rule.get("in_cgpa") or rule.get("credit_without_gpa"):
+                if rule.get("earns_credit"):
                     res.append(se.course_offering.course.code)
 
             records = {}

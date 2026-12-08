@@ -576,3 +576,23 @@ async def test_passed_courses_match_whole_grades(client, auth, setup, grading_sc
     await auth.login("stu")
     res = await client.get(f"/acadstack/get_passed_courses/{setup['stu'].id}")
     assert (await res.get_json())["body"] == {"codes": ["CS301"]}
+
+
+@pytest.mark.parametrize("degree, level, grade, enrol_type, passed", [
+    ("BTE", "UG", "NP", "A", False),   # an audit pass leaves the course open for credit
+    ("BTE", "UG", "NP", "C", True),    # NP earns a UG student credit
+    ("MTE", "PG", "NP", "C", False),   # ... but not a PG student
+    ("BTE", "UG", "S", "C", True),
+    ("PHD", "PHD", "S", "C", False),   # a PhD student earns no credit for S
+    ("BTE", "UG", "B", "CM", True),
+])
+async def test_a_course_is_passed_when_a_credit_enrolment_earns_credit(
+        client, auth, db, grading_schemes, degree, level, grade, enrol_type, passed):
+    M.VocabItem.get_or_create(vocab="Degrees", code=degree,
+                              defaults={"label": degree, "attrs": {"level": level}})
+    stu = make_user("stu", role="STU", degree=degree, year_of_entry="2024")
+    enrol(stu, make_offering("CS301"), enrol_type=enrol_type, grade=grade)
+    enrol(stu, make_offering("CS302"), enrol_status="DROP", grade="A")
+    await auth.login("stu")
+    res = await client.get(f"/acadstack/get_passed_courses/{stu.id}")
+    assert (await res.get_json())["body"] == {"codes": ["CS301"] if passed else []}

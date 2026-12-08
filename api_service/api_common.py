@@ -66,6 +66,22 @@ def entry_years_valid(years:str)->bool:
     return re.match(r"^(\d{4}[,]?)+$", years, re.IGNORECASE)
 
 
+def entry_years(years):
+    """The years of a comma-separated list of entry years, such as "2021, 2022"."""
+    return [y for y in "".join((years or "").split()).split(",") if y]
+
+
+def course_category_for(offering_id, person):
+    """The crediting category (such as PC) the offering counts as for a
+    student, or None if none applies. The rule is the SQL function
+    course_category_for (0001_baseline.sql), which the category-wise credit
+    reports use too; saving an offering refuses two rows that a student could
+    match equally (api_course_offering)."""
+    return M.db.execute_sql("SELECT public.course_category_for(%s, %s, %s, %s)",
+                            (offering_id, person.degree, person.dept_name,
+                             person.year_of_entry)).fetchone()[0]
+
+
 def current_login_id():
     if "user" in session:
         u = session['user']

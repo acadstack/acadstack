@@ -312,15 +312,9 @@ def validate_course_categorization(co,stu_id):
         allowed_courses = []
         depttypes = apiVC.static_data_item("Departments")
         degreetypes = apiVC.static_data_item("Degrees")
-        cc = DB.CourseCategory.select().where(
-            DB.CourseCategory.offering == int(co.id))
-        for ccrow in cc:
-            if (stu.dept_name == ccrow.dept or ccrow.dept == "ALL") \
-                and stu.degree == ccrow.degree \
-                and stu.year_of_entry in ccrow.for_entry_years:
-                
-                allowed_courses.append(course.code)
-                status = True
+        if apiVC.course_category_for(co.id, stu) is not None:
+            allowed_courses.append(course.code)
+            status = True
         if status == False:
             degree = apiVC.label_for_static_data_item(stu.degree, degreetypes)
             dept = apiVC.label_for_static_data_item(stu.dept_name, depttypes)
