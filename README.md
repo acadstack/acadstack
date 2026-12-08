@@ -1,5 +1,7 @@
 # AcadStack :: A System For Managing Academic Information
 
+**Documentation: <https://acadstack.github.io/>** (user guide, university setup guide, architecture).
+
 ## Background
 
 This system is meant for managing the academics information about the courses as they run in a university. Typically, a university offers several degree **programs** such as BSc, MSc, BTech, MTech, PhD. Each program requires the students to credit certain number of courses. Courses can be of elective or mandatory, and may be offered in specific academic sessions of the year. Certain minimum attendance of students in lectures may be required. Thus, the attendance data also may be required to be captured.
@@ -92,7 +94,7 @@ a superuser `admin` whose password it prints once.
 Everything that differs between universities (departments, programs, roles, academic sessions, grading
 scheme, institute name and so on) is set up on the application's *University* menu, not with SQL or
 by editing files. See [docs/university_setup.md](docs/university_setup.md) for the steps.
-The [user guide](docs/user_guide/README.md) explains the day-to-day use of the application for students, faculty and the academic office. Once it is published, put its web address in the `guide_url` setting (*University → Settings*) to show a **User guide** button on the Help page.
+The [user guide](docs/user_guide/README.md) explains the day-to-day use of the application for students, faculty and the academic office. It is published at <https://acadstack.github.io/user_guide/>. To show a **User guide** button on the Help page, put that web address in the `guide_url` setting (*University → Settings*).
 1. Run `python main.py` to start the web application.
 1. Open `http://localhost:5300/acadstack/app/index.html` Change the port as per your config.json setting.
 1. Login using ID `acad.user` and password `abcd1234`
@@ -175,3 +177,57 @@ root@1c546ef6c0d5:/app#
 using ID `acad.user` and password `abcd1234`. 
 You may have to change the port (5300 is default) and the password
 if you altered the one in `app_env_vars.env` and `config.json`.
+
+## Documentation website
+
+The documentation lives in [`docs/`](docs) and is published at <https://acadstack.github.io/> with
+[MkDocs](https://www.mkdocs.org/) and [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/).
+This repository is the only source: the `acadstack/acadstack.github.io` repository holds just the generated
+site and is overwritten on every deployment, so never edit it by hand. Edit this repository, and the
+[Deploy docs](.github/workflows/deploy-docs.yml) workflow publishes the change when it is merged into `main`.
+
+### Preview, edit and validate locally
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate     # Python 3.12 or later
+pip install -r requirements-docs.txt
+mkdocs serve                                           # live preview at http://127.0.0.1:8000/
+mkdocs build --strict                                  # same check as CI; any warning is an error
+```
+
+- Pages are Markdown files under `docs/`. Add a new page to `nav` in [`mkdocs.yml`](mkdocs.yml), or it is not
+  reachable from the website (the strict build warns about pages missing from `nav`).
+- Link to other pages with relative paths (`../university_setup.md#4-settings`), and to images the same
+  way. These links work both on GitHub and on the website; heading anchors follow GitHub's rules.
+- Files in `docs/` that must not be published (working notes) are listed under `exclude_docs` in `mkdocs.yml`.
+- Pull requests that touch `docs/`, `mkdocs.yml` or `requirements-docs.txt` run the strict build. A failed
+  build is never deployed.
+- To change the documentation tooling versions, edit `requirements-docs.txt` (everything is pinned) and
+  check that `mkdocs build --strict` still passes.
+
+### One-time GitHub setup (repository admins)
+
+1. **Publishing repository.** Create `acadstack/acadstack.github.io` (public) if it does not exist. The name
+   makes GitHub serve it at the root, <https://acadstack.github.io/>. The workflow replaces the whole
+   `main` branch of that repository on each deployment.
+1. **GitHub Pages.** In that repository: *Settings → Pages → Build and deployment → Source: Deploy from a
+   branch*, branch `main`, folder `/ (root)`. The workflow adds a `.nojekyll` file so GitHub does not run
+   Jekyll on the site.
+1. **Access token.** Create a fine-grained personal access token (*GitHub → Settings → Developer settings →
+   Personal access tokens → Fine-grained tokens*) with:
+   - Resource owner: `acadstack`
+   - Repository access: *Only select repositories* → `acadstack/acadstack.github.io`
+   - Repository permissions: **Contents: Read and write** (*Metadata: Read* is added automatically). Nothing else.
+   - A short expiry (for example 90 days). Put the expiry date in your calendar: when the token expires, deployments fail until you replace it.
+
+   If the organization requires approval for fine-grained tokens, an owner must approve the token.
+1. **Repository secret.** In `acadstack/acadstack`: *Settings → Secrets and variables → Actions → New
+   repository secret*, name `PAGES_DEPLOY_TOKEN`, value the token. Pull request builds, including
+   those from forks, never use this secret.
+1. **First deployment.** Merge the documentation change into `main`, or run *Actions → Deploy docs → Run
+   workflow* on `main`. Check that both jobs are green, that the `main` branch of
+   `acadstack/acadstack.github.io` has a new commit containing `index.html` and `.nojekyll`, and
+   that <https://acadstack.github.io/> shows the site (the first Pages build can take a few minutes).
+1. **Retire the Wiki.** The Wiki only links to files in this repository. After the website is verified,
+   replace the Wiki *Home* page with a link to <https://acadstack.github.io/>, and then disable it under
+   *Settings → General → Features → Wikis*.

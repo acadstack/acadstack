@@ -1,0 +1,99 @@
+# Builds the documentation website (mkdocs.yml, docs/) and publishes it to the
+# main branch of acadstack/acadstack.github.io, which GitHub Pages serves at
+# https://acadstack.github.io/. See "Documentation website" in README.md.
+#
+# - Pull requests: build only (strict). No secrets are used, so fork PRs are safe.
+# - Push to main / manual run on main: build, then deploy only if the build passed.
+name: Deploy docs
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "requirements-docs.txt"
+      - ".github/workflows/deploy-docs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "requirements-docs.txt"
+      - ".github/workflows/deploy-docs.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+# PR builds: a newer push cancels the older run. Deploys: queue, never cancel
+# one halfway through a push to the publishing repository.
+concurrency:
+  group: docs-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-docs.txt
+
+      - name: Install documentation dependencies
+        run: pip install -r requirements-docs.txt
+
+      - name: Build (fails on any warning)
+        run: mkdocs build --strict
+
+      # GitHub Pages must not run Jekyll on the generated site.
+      - name: Add .nojekyll
+        run: touch site/.nojekyll
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: site
+          include-hidden-files: true # keeps .nojekyll
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    # Never on pull requests, never from forks, and only from main.
+    if: >-
+      github.event_name != 'pull_request'
+      && github.ref == 'refs/heads/main'
+      && github.repository == 'acadstack/acadstack'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # PAGES_DEPLOY_TOKEN does the writing, not GITHUB_TOKEN
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site
+
+      - name: Check the artifact before publishing
+        run: |
+          test -f site/index.html
+          test -f site/.nojekyll
+
+      - name: Publish to acadstack/acadstack.github.io
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          personal_token: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+          external_repository: acadstack/acadstack.github.io
+          publish_branch: main
+          publish_dir: site
+          # The publishing repository holds only the latest generated site.
+          force_orphan: true
+          commit_message: "Publish docs from ${{ github.repository }}@${{ github.sha }}"
