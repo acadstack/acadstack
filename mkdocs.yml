@@ -1,0 +1,87 @@
+site_name: AcadStack
+site_description: Documentation for AcadStack, a system for managing academic information at a university.
+site_url: https://acadstack.github.io/
+repo_name: acadstack/acadstack
+repo_url: https://github.com/acadstack/acadstack
+edit_uri: edit/main/docs/
+
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  font: false  # use system fonts; no requests to Google Fonts
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to system preference
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.instant
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - content.action.view
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+      # GitHub-style heading ids, so the "#anchor" links in the docs work both
+      # on GitHub and on this site.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+
+# Treat broken links and anchors as warnings, which `mkdocs build --strict` turns into errors.
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+# Files in docs/ that are not part of the website.
+exclude_docs: |
+  architecture.pdf
+  images/screencast.gif
+  common-preamble.md
+  configurability-plan.md
+  configurability-preamble.md
+  out-of-scope-findings.md
+  past-sessions-report.md
+  rework-priorities.md
+
+nav:
+  - Home: index.md
+  - User guide:
+      - Overview: user_guide/README.md
+      - 1. Getting started: user_guide/01-getting-started.md
+      - 2. Students: user_guide/02-students.md
+      - 3. Faculty and advisors: user_guide/03-faculty-and-advisors.md
+      - 4. Academic office, HOD and Dean: user_guide/04-academic-office-hod-dean.md
+      - 5. Reference: user_guide/05-reference.md
+  - Setting up your university: university_setup.md
+  - Architecture: architecture.md
+  - Developer guide: https://github.com/acadstack/acadstack/blob/main/README.md
