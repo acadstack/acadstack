@@ -199,6 +199,21 @@ def _seed_vocab():
                                attrs=attrs[0] if attrs else {})
 
 
+def _requirement(name, degree, dept, total, audit, **categories):
+    return {"name": name, "degree": degree, "dept": dept, "from_year": None,
+            "until_year": None, "min_total_credits": total, "min_audit_credits": audit,
+            "categories": [{"category": c, "min_credits": n} for c, n in categories.items()]}
+
+
+# Sample degree requirements, for every batch.
+DEGREE_REQUIREMENTS = [
+    _requirement("B.Tech CSE", "BTE", "CSE", 160, 4, SC=22, GR=20, PC=60, PE=18, HC=6, HE=9, OC=12,
+                 CP=6),
+    _requirement("B.Tech", "BTE", "ALL", 160, 4, SC=22, GR=20, PC=55, PE=15, OC=12),
+    _requirement("M.Tech", "MTE", "ALL", 64, 0, PC=24, PE=12),
+]
+
+
 def _vocab_codes(vocab):
     rows = M.VocabItem.select().where(M.VocabItem.vocab == vocab) \
         .order_by(M.VocabItem.sort_order, M.VocabItem.id)
@@ -211,6 +226,7 @@ def setup_db_with_demo_data(config):
     _seed_vocab()
     ST.save("institute_name", "Indian Institute of Technology Ropar")
     ST.save("institute_place", "Rupnagar")
+    ST.save("degree_requirements", DEGREE_REQUIREMENTS)
     global DEPTS, DEGREES, DEG_SPL, COURSE_CAT, DEG_TYPES, PERSON_CAT, SLOTS
     # ALL (from the baseline migration) is for course categories, not people.
     DEPTS = [d for d in _vocab_codes("Departments") if d != "ALL"]

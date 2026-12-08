@@ -362,6 +362,43 @@ def check_grading_schemes(schemes):
                                  f"grading rules of its {lvl} students.")
 
 
+def check_degree_requirements(reqs):
+    """Raises ValueError if a value for the degree_requirements setting names a
+    program, department or course type not in its list, has a batch range that
+    ends before it starts, or has two sets of the same program and department
+    whose batch ranges overlap (so a student matches at most one). A code
+    hidden in its list is accepted if the stored value already uses it, so
+    that hiding, say, a discontinued program leaves its sets savable. A value
+    of the wrong shape is left for settings.save to refuse."""
+    if not ST.SETTINGS["degree_requirements"][1](reqs):
+        return
+    stored = ST.get("degree_requirements")
+    codes = {v: {r.code for r in M.VocabItem.select(M.VocabItem.code)
+                 .where((M.VocabItem.vocab == v) & (M.VocabItem.is_deleted == False))}
+             for v in ("Degrees", "Departments", "CourseTypes")}
+    codes["Degrees"] |= {r["degree"] for r in stored}
+    codes["Departments"] |= {r["dept"] for r in stored}
+    codes["CourseTypes"] |= {c["category"] for r in stored for c in r["categories"]}
+    seen = []
+    for r in reqs:
+        name = r["name"]
+        if r["degree"] not in codes["Degrees"]:
+            raise ValueError(f"{name}: unknown program {r['degree']}.")
+        if r["dept"] not in codes["Departments"]:
+            raise ValueError(f"{name}: unknown department {r['dept']}.")
+        for c in r["categories"]:
+            if c["category"] not in codes["CourseTypes"]:
+                raise ValueError(f"{name}: unknown course type {c['category']}.")
+        lo, hi = TR.batch_range(r)
+        if lo > hi:
+            raise ValueError(f"{name}: the batch range ends before it starts.")
+        for t, t_lo, t_hi in seen:
+            if (t["degree"], t["dept"]) == (r["degree"], r["dept"]) and lo <= t_hi and t_lo <= hi:
+                raise ValueError(f"{t['name']} and {name} are for the same program and "
+                                 "department, and their batch ranges overlap.")
+        seen.append((r, lo, hi))
+
+
 def static_data_item(item_key):
     sd = static_data_dict()
     return sd[item_key]
@@ -388,6 +425,8 @@ async def save_setting():
     try:
         if fd.get("key") == "grading_schemes":
             check_grading_schemes(fd.get("value"))
+        elif fd.get("key") == "degree_requirements":
+            check_degree_requirements(fd.get("value"))
         ST.save(fd.get("key"), fd.get("value"))
     except ValueError as ex:
         return error_json(str(ex))

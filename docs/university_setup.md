@@ -286,6 +286,30 @@ Every level needs at least one scheme. The screen refuses a save that leaves one
 
 A save is refused if it would change the grading rules that apply to a session that has been closed. For example: "Session Fall2026 is closed, and this change alters the grading rules of its UG students." Adding rules for a period that is still open is fine.
 
+### Degree requirements
+
+*University → Degree Requirements*
+
+A requirement set states the credits a degree requires: a minimum in total, a minimum of audit credits, and a minimum for each course type you list (the codes of *Lists → CourseTypes*, such as program core, program elective or open elective). The regular transcript ends with a row that says whether the student meets their set, and shows their earned and required credits for each line. Minor and concentration transcripts have no such row. A new installation has no sets.
+
+For each set you choose:
+
+- **Name**, for your own reference.
+- **Program** and **Department**. `ALL` makes the set apply to every department of the program. A set for the student's own department beats one for `ALL`.
+- **From batch** and **Until batch**: the entry years (`year_of_entry`) the set applies to. Leave either blank for no limit. A student is held to the set of their batch, so when the rules change, add a new set from the first batch they apply to and end the old one at the batch before. Two sets of the same program and department may not share a batch; such a save is refused.
+- **Minimum total credits**, **Minimum audit credits**, and a minimum for each course type, with at most 2 decimals.
+
+Hiding a program, department or course type in *Lists* leaves the sets that already use it as they are, and they can still be saved. A new set cannot choose a hidden item.
+
+How credits are counted:
+
+- A credit course counts once, however often it was taken, when its grade earns credit under the grading scheme. The course counts under the course type its offering is categorised as for the student (the offering's *Crediting Categorization*). If the attempt that counts was in an offering not categorised for the student, such as a repeat in a summer term, the course keeps the type of the student's latest other attempt that has one. A course without a type counts only in the total. Credits beyond a type's minimum do not make up for another type.
+- An audited course counts toward the audit credits when its grade earns credit (the **Earns credit** box of the grading scheme). The default scheme ticks it on NP for UG programs only. An audited course whose credits are not known counts 0.
+- A student's own copy counts only the results it shows.
+- When the student's program has sets but none applies to their department and batch, the row says that degree requirements are not defined for their program, department and batch. A program with no set gets no row.
+
+Buttons: **New set**, **Copy set**, **Delete set**, **Add course type** and, at the top, **Save**. Nothing is stored until you press **Save**.
+
 ## 7. Course Slot Timings
 
 *University → Course Slot Timings*
@@ -419,7 +443,7 @@ A workable order for a new university:
 2. **Lists**: departments, programs (with their level and printed name), course types, slots, and the other lists. Add `A` to course frequencies.
 3. **Settings**: institute name and place, web address, help email.
 4. **Academic Events**: the current session, and the next one.
-5. **Grading Scheme**: check the grades, and adjust them.
+5. **Grading Scheme**: check the grades, and adjust them. Then add the **Degree Requirements** of each program.
 6. **Course Slot Timings**: the times of every slot.
 7. **Add Users**: staff first, then students.
 8. **Bulk Create Courses**.

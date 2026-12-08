@@ -71,6 +71,33 @@ def _grading_schemes_valid(v):
         for s in v)
 
 
+_REQUIREMENT_KEYS = {"name", "degree", "dept", "from_year", "until_year",
+                     "min_total_credits", "min_audit_credits", "categories"}
+
+
+def _credits_valid(v):
+    # At most 2 decimals, as earned credits are rounded (transcript.course_credits)
+    return type(v) in (int, float) and math.isfinite(v) and v >= 0 and round(v, 2) == v
+
+
+def _degree_requirements_valid(v):
+    # The shape only; the codes and batch ranges are checked when the setting
+    # is saved (api_common.check_degree_requirements).
+    return type(v) is list and all(
+        type(r) is dict and r.keys() == _REQUIREMENT_KEYS and
+        type(r["name"]) is str and r["name"].strip() and
+        all(type(r[k]) is str and r[k] for k in ("degree", "dept")) and
+        all(y is None or (type(y) is str and re.fullmatch(r"\d{4}", y))
+            for y in (r["from_year"], r["until_year"])) and
+        _credits_valid(r["min_total_credits"]) and _credits_valid(r["min_audit_credits"]) and
+        type(r["categories"]) is list and all(
+            type(c) is dict and c.keys() == {"category", "min_credits"} and
+            type(c["category"]) is str and c["category"] and _credits_valid(c["min_credits"])
+            for c in r["categories"]) and
+        len({c["category"] for c in r["categories"]}) == len(r["categories"])
+        for r in v)
+
+
 def ten_point_scheme(level):
     """The 10-point grading scheme of a program level (UG, PG or PHD), for every
     session; the default of the grading_schemes setting."""
@@ -142,6 +169,9 @@ SETTINGS = {
     "grading_schemes": ([ten_point_scheme(l) for l in ("UG", "PG", "PHD")],
                         _grading_schemes_valid,
                         "Grades and their rules, per program level and range of sessions."),
+    "degree_requirements": ([], _degree_requirements_valid,
+                            "Credits a degree requires, in total, by course type and in "
+                            "audit courses, per program, department and range of batches."),
 }
 
 _cache = {}

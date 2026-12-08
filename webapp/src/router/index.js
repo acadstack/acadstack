@@ -30,6 +30,7 @@ import ManageStaticData from "../components/ManageStaticData.vue";
 import RolePermissions from "../components/RolePermissions.vue";
 import AppSettings from "../components/AppSettings.vue";
 import GradingScheme from "../components/GradingScheme.vue";
+import DegreeRequirements from "../components/DegreeRequirements.vue";
 import AddCourses from "../components/AddCourses.vue";
 import BulkEnrolCourse from "../components/BulkEnrolCourse.vue";
 import CreateFeedbackForm from "../components/CreateFeedbackForm.vue";
@@ -302,6 +303,11 @@ const appRoutes = [{
   name: 'grading',
   path: '/grading',
   component: GradingScheme
+},
+{
+  name: 'degree.requirements',
+  path: '/degree.requirements',
+  component: DegreeRequirements
 },
 {
   name: 'mba',

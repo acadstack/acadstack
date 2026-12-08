@@ -196,6 +196,7 @@ All reports are under *Reports*. You see the ones your role may use. Most have a
 - The year of study is the semester divided by the `terms_per_year` setting, rounded up.
 - Audit courses are not listed. The top of each page is left blank for your letterhead; to change the layout, your administrator can put their own copy of `semester_grades.html` (grade card) or `transcript.html` (copied from `api_service/report_templates`) in the `report_templates` folder of the upload folder.
 - A student's own copy leaves out the grades of sessions whose results are not declared, are withheld, or wait for their feedback.
+- The transcript of the regular degree ends with whether the student meets the degree requirements of their program, department and batch, with the credits earned and required in total, in audit courses and for each course type. The administrator sets these up; see [Degree requirements](../university_setup.md#degree-requirements).
 
 ![A credits report](../images/user_guide/staff-credits-report.png)
 
@@ -213,7 +214,7 @@ The **University** menu holds the dates and timetable that many other screens de
 
 ![Generating the credits data](../images/user_guide/staff-credits-data.png)
 
-The other items in this menu (*Lists*, *Settings*, *Roles & Permissions*, *Grading Scheme*) are for the administrator and are described in [Setting up AcadStack for your university](../university_setup.md).
+The other items in this menu (*Lists*, *Settings*, *Roles & Permissions*, *Grading Scheme*, *Degree Requirements*) are for the administrator and are described in [Setting up AcadStack for your university](../university_setup.md).
 
 ## Doctoral committees
 

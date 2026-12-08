@@ -1,7 +1,8 @@
 <!--
 Application settings: one field per scalar setting, and one address per line
 for broadcast_emails. The other settings whose value is a list or object are
-edited on the Lists screen, and grading_schemes on the Grading Scheme screen.
+edited on the Lists screen, grading_schemes on the Grading Scheme screen, and
+degree_requirements on the Degree Requirements screen.
 -->
 <template>
   <div class="container-fluid">
