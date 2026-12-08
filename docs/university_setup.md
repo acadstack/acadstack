@@ -268,7 +268,7 @@ Choose a scheme in the **Scheme** box. For the chosen scheme you can set:
   - **Earns credit**: the student earns the course's credits.
   - **In CGPA**: counted in SGPA and CGPA. A grade in the CGPA needs points and must earn credit.
   - **Credit, no GPA**: the credits are kept out of the SGPA. Whether credit is earned is still set by **Earns credit**.
-  - **Left out of GPA**: the credits are left out of the GPA altogether (for example I or W). A grade with either of these two boxes ticked has no points.
+  - **Left out of GPA**: the credits are left out of the GPA altogether (for example I or W). A grade has points exactly when neither of these two boxes is ticked: a grade without points must tick one, so that it never lowers a GPA. The default scheme ticks **Credit, no GPA** on S and NP, and **Left out of GPA** on NF, U, I and W.
   - **Audit allowed**: the grade can be given to a student auditing the course.
 
 Buttons: **Add grade**, **Copy scheme**, **Delete scheme** and, at the top, **Save**. Nothing is stored until you press **Save**.

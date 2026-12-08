@@ -109,20 +109,26 @@ def test_u_i_w_grades_are_excluded_from_sgpa_denominator(grade):
     assert r["creg"] == 7
 
 
-def test_ug_np_grade_earns_credit_and_dilutes_gpa():
-    # NP is an earned-credit grade for UG but has no grade points, so it
-    # lowers both SGPA and CGPA.
+def test_ug_np_grade_earns_credit_and_stays_out_of_the_gpa():
+    # NP has no grade points, so on a credit enrolment it is kept out of the
+    # SGPA and CGPA; it earns credit for UG.
     r = compute([course("A", 4), course("NP", 2)], "UG")
     assert r["ec"] == 6
-    assert r["sgpa"] == 6.67
-    assert r["cgpa"] == 6.67
+    assert r["sgpa"] == 10
+    assert r["cgpa"] == 10
 
 
 def test_pg_np_grade_does_not_earn_credit():
     r = compute([course("A", 4), course("NP", 2)], "PG")
     assert r["ec"] == 4
-    assert r["sgpa"] == 6.67
+    assert r["sgpa"] == 10
     assert r["cgpa"] == 10
+
+
+@pytest.mark.parametrize("level", ["UG", "PG"])
+def test_nf_grade_earns_nothing_and_stays_out_of_the_gpa(level):
+    r = compute([course("A", 4), course("NF", 2)], level)
+    assert (r["ec"], r["sgpa"], r["cgpa"]) == (4, 10, 10)
 
 
 def test_ungraded_na_course_counts_in_sgpa_denominator():

@@ -550,7 +550,7 @@ async def download_catwise_earned_credits(acad_session,degree,dept_name,course_t
         if max_credits == "-":
             max_credits = ""
         cursor = DB.db.execute_sql(C.sql_by_id("download_filtered_categorized_credits_enrolled"),
-                            [str(for_year),str(for_year), str(for_year),
+                            [str(for_year), str(for_year),
                             str(degree), str(degree),
                             str(dept_name), str(dept_name),
                             str(acad_session), str(acad_session),

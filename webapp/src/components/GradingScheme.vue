@@ -86,7 +86,8 @@ scheme and set both ends of its range to that session.
           </div>
           <button type="button" class="btn btn-outline-primary mt-2" @click="addGrade">Add grade</button>
           <p class="text-muted mt-3 mb-0">
-            Points are blank for grades that carry none. A grade counted in the CGPA needs points and must earn credit.
+            Points are blank for grades that carry none; such a grade is kept out of the GPA (Credit, no GPA or Left out of GPA).
+            A grade counted in the CGPA needs points and must earn credit.
             NA (not graded yet) is built in and is not listed here.
           </p>
         </template>
@@ -162,6 +163,7 @@ export default {
           if (g.points !== null && !(Number.isFinite(g.points) && g.points >= 0)) return `${at}: points must be 0 or more.`;
           if (g.in_cgpa && (g.points === null || !g.earns_credit)) return `${at}: a grade in the CGPA needs points and must earn credit.`;
           if (g.points !== null && (g.credit_without_gpa || g.excluded_from_gpa)) return `${at}: a grade kept out of the GPA has no points.`;
+          if (g.points === null && !(g.credit_without_gpa || g.excluded_from_gpa)) return `${at}: a grade without points must be kept out of the GPA: tick Credit, no GPA or Left out of GPA.`;
         }
       }
       return "";

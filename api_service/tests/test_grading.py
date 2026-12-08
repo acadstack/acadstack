@@ -170,8 +170,10 @@ async def test_invalid_schemes_are_refused(client, sup, value):
     {"points": -1}, {"points": float("inf")},
     {"earns_credit": False}, {"points": None},
     {"credit_without_gpa": True}, {"excluded_from_gpa": True},
+    {"points": None, "in_cgpa": False},
 ], ids=["negative points", "infinite points", "in CGPA without credit",
-        "in CGPA without points", "points without GPA", "points excluded from GPA"])
+        "in CGPA without points", "points without GPA", "points excluded from GPA",
+        "no points but in the GPA"])
 async def test_inconsistent_grades_are_refused(client, sup, change):
     s = ten_point_scheme("UG")
     s["grades"][0].update(change)

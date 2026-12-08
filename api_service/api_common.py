@@ -66,6 +66,28 @@ def entry_years_valid(years:str)->bool:
     return re.match(r"^(\d{4}[,]?)+$", years, re.IGNORECASE)
 
 
+def entry_years(years):
+    """The years of a comma-separated list of entry years, such as "2021, 2022"."""
+    return [y for y in "".join((years or "").split()).split(",") if y]
+
+
+def course_category_for(offering_id, person):
+    """The crediting categorization of the offering that applies to a student:
+    the row for their program whose entry years include their batch, one for
+    their department rather than for ALL departments. None if none applies.
+    The SQL reports choose a row by the same rule (sql_statements.toml,
+    filtered_categorized_credits_enrolled), and saving an offering refuses two
+    rows that a student could match equally (api_course_offering)."""
+    if not person.year_of_entry:
+        return None
+    rows = [r for r in M.CourseCategory.select().where(
+                (M.CourseCategory.offering == offering_id) &
+                (M.CourseCategory.degree == person.degree) &
+                (M.CourseCategory.dept << (person.dept_name, "ALL")))
+            if person.year_of_entry in entry_years(r.for_entry_years)]
+    return min(rows, key=lambda r: r.dept != person.dept_name, default=None)
+
+
 def current_login_id():
     if "user" in session:
         u = session['user']

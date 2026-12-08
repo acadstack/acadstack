@@ -140,7 +140,7 @@ def __get_earned_credit_data(form_data):
         raise C.AcadStackException("Unknown academic session.")
     
     cursor = DB.db.execute_sql(C.sql_by_id("filtered_categorized_credits_enrolled"),
-                            [str(entry_year), str(entry_year), str(entry_year),
+                            [str(entry_year), str(entry_year),
                              str(degree), str(degree),
                              str(dept_name), str(dept_name),
                              str(acad_session), str(acad_session),

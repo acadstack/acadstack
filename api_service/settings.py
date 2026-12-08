@@ -50,10 +50,11 @@ def _grade_valid(g):
             (g["points"] is None or (type(g["points"]) in (int, float) and
                                      math.isfinite(g["points"]) and g["points"] >= 0)) and
             all(type(g[f]) is bool for f in _GRADE_FLAGS) and
-            # A grade counted in the CGPA has points and earns credit; a grade
-            # kept out of the GPAs has none.
+            # A grade counted in the CGPA has points and earns credit. A grade
+            # has points exactly when it counts in the GPAs: one without is
+            # kept out of them (credit without GPA, or excluded from GPA).
             (not g["in_cgpa"] or (g["points"] is not None and g["earns_credit"])) and
-            (g["points"] is None or not (g["credit_without_gpa"] or g["excluded_from_gpa"])))
+            (g["points"] is None) == (g["credit_without_gpa"] or g["excluded_from_gpa"]))
 
 
 def _grading_schemes_valid(v):
@@ -82,9 +83,11 @@ def ten_point_scheme(level):
     grades = [g(x, p, earns=True, cgpa=True) for x, p in
               (("A", 10), ("A-", 9), ("B", 8), ("B-", 7), ("C", 6), ("C-", 5))]
     # PhD students earn no credit for D, and none for S (which still has no GPA);
-    # only UG students earn credit for NP.
+    # only UG students earn credit for NP. NP and NF, like S and U, stay out of
+    # the GPAs, also on a credit enrolment.
     grades += [g("D", 4, earns=not phd, cgpa=not phd), g("E", 2), g("F", 0),
-               g("NP", earns=level == "UG", audit=True), g("NF", audit=True),
+               g("NP", earns=level == "UG", wo_gpa=True, audit=True),
+               g("NF", excl=True, audit=True),
                g("I", excl=True, audit=True), g("W", excl=True, audit=True),
                g("S", earns=not phd, wo_gpa=True), g("U", excl=True)]
     return {"name": f"10-point {level}", "level": level, "from_session": None,
