@@ -156,11 +156,11 @@ export default {
     console.log("Creating DcSearch");
   },
   async mounted() {
-    const res = sessionStorage.getItem("dcSrchRes");
+    // Re-run the last search, so that DCs changed meanwhile show as they are now
     const crit = sessionStorage.getItem("dcSrchCrit");
-    if (res && crit) {
-      this.dcs = JSON.parse(res);
+    if (crit) {
       this.sc = JSON.parse(crit);
+      await this.search();
     } else if (this.isStudent) {
       // A student sees only their own DC: show it straight away
       this.sc = { student_id: this.thisUser.id };
@@ -184,8 +184,7 @@ export default {
         await vm.doHttp(false, "dc_find", vm.sc,
           (b)=>{
             vm.dcs = b;
-            sessionStorage.dcSrchRes = JSON.stringify(vm.dcs);
-            sessionStorage.dcSrchCrit = JSON.stringify(vm.sc);
+            sessionStorage.setItem("dcSrchCrit", JSON.stringify(vm.sc));
           }, vm.setStatusMessage);
       }
     },
@@ -194,7 +193,6 @@ export default {
       this.dcs = [];
       this.resetStdLookup = !this.resetStdLookup;
       this.resetMemLookup = !this.resetMemLookup;
-      sessionStorage.removeItem("dcSrchRes");
       sessionStorage.removeItem("dcSrchCrit");
     },
   },

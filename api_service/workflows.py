@@ -90,7 +90,8 @@ def dc_allowed_statuses(actor, status):
 
 
 # Progress report steps: the report's author (a DC member) submits a draft
-# or a returned report; the student's DC chair approves a submitted one.
+# or a returned report; the student's DC chair approves a submitted one,
+# unless the chair wrote it.
 _PPR_STATUSES = ("DRA", "SUB", "RET", "APP")
 _PPR_AUTHOR_STEPS = ("DRA>SUB", "RET>SUB")
 _PPR_CHAIR_STEPS = ("SUB>APP",)
@@ -100,18 +101,22 @@ def _ppr_step_allowed(actor, old_status, requested, is_author, is_chair):
     step = f"{old_status}>{requested}"
     return actor.has("ppr.edit:any") or \
         (is_author and step in _PPR_AUTHOR_STEPS) or \
-        (is_chair and step in _PPR_CHAIR_STEPS)
+        (is_chair and not is_author and step in _PPR_CHAIR_STEPS)
 
 
 def ppr_next_status(actor, old_status, requested, is_author, is_chair):
     """PhD progress report: the author submits the draft or a returned
     report (DRA/RET -> SUB) and the DC chair approves it (SUB -> APP).
-    ppr.edit:any makes any change, but only the DC chair may leave a
-    report approved."""
+    ppr.edit:any makes any change, but only the DC chair may approve a
+    report, and not one the chair wrote. Saving a report without changing
+    its status is not a step."""
+    if old_status == requested:
+        return requested
     if requested == "APP" and not is_chair:
         raise AcadStackException("Only DC chair can approve the report!")
-    if old_status != requested and \
-            not _ppr_step_allowed(actor, old_status, requested, is_author, is_chair):
+    if requested == "APP" and is_author:
+        raise AcadStackException("The DC chair cannot approve their own report!")
+    if not _ppr_step_allowed(actor, old_status, requested, is_author, is_chair):
         raise AcadStackException("Cannot change the report status!")
     return requested
 
@@ -119,5 +124,6 @@ def ppr_next_status(actor, old_status, requested, is_author, is_chair):
 def ppr_allowed_statuses(actor, status, is_author, is_chair):
     """The statuses ppr_next_status lets ``actor`` move a report in
     ``status`` to."""
-    return [s for s in _PPR_STATUSES if s != status and (s != "APP" or is_chair) and
+    return [s for s in _PPR_STATUSES if s != status and
+            (s != "APP" or (is_chair and not is_author)) and
             _ppr_step_allowed(actor, status, s, is_author, is_chair)]

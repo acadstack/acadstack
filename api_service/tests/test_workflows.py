@@ -95,10 +95,21 @@ def test_ppr_allowed(who, old, new, author, chair):
     assert WF.ppr_next_status(who, old, new, author, chair) == new
 
 
-@pytest.mark.parametrize("old,new", [("SUB", "DRA"), ("DRA", "APP"), ("APP", "DRA")])
-def test_ppr_member_transition_refused(old, new):
+@pytest.mark.parametrize("old,new,author,chair", [
+    ("SUB", "DRA", True, False), ("DRA", "APP", False, True), ("APP", "DRA", False, True),
+])
+def test_ppr_member_transition_refused(old, new, author, chair):
     with pytest.raises(AcadStackException, match="Cannot change the report status"):
-        WF.ppr_next_status(MEMBER, old, new, True, True)
+        WF.ppr_next_status(MEMBER, old, new, author, chair)
+
+
+def test_chair_cannot_approve_own_report():
+    with pytest.raises(AcadStackException, match="cannot approve their own"):
+        WF.ppr_next_status(MEMBER, "SUB", "APP", True, True)
+
+
+def test_academic_section_saves_an_approved_report():
+    assert WF.ppr_next_status(ACAD, "APP", "APP", False, False) == "APP"
 
 
 def test_only_the_author_submits_a_report():
@@ -116,6 +127,7 @@ def test_only_chair_approves_report(who):
     (MEMBER, "DRA", True, False, ["SUB"]), (MEMBER, "RET", True, False, ["SUB"]),
     (MEMBER, "SUB", True, False, []), (MEMBER, "SUB", False, True, ["APP"]),
     (MEMBER, "DRA", False, True, []), (ACAD, "SUB", False, False, ["DRA", "RET"]),
+    (MEMBER, "SUB", True, True, []),
 ])
 def test_ppr_allowed_statuses(who, status, author, chair, expected):
     assert WF.ppr_allowed_statuses(who, status, author, chair) == expected

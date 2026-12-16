@@ -56,7 +56,7 @@ Draft → *Submit* by the author → **HoD Approval Pending** → *Forward* by t
 
 ### PhD progress report
 
-**Draft** → *Submit to DC Chair* by the member who wrote it → **Submitted to DC Chair** → *Approve as DC Chair* by the chair → **Approved**. The academic office can also return a report to the member (**Returned to DC Member**), who changes it and submits it again. Only the member who wrote a report changes its text, and only while it is a draft or returned; a draft can also be deleted by that member.
+**Draft** → *Submit to DC Chair* by the member who wrote it → **Submitted to DC Chair** → *Approve as DC Chair* by the chair (not on a report the chair wrote) → **Approved**. The academic office can also return a report to the member (**Returned to DC Member**), who changes it and submits it again. Only the member who wrote a report changes its text, and only while it is a draft or returned; a draft can also be deleted by that member.
 
 ## Dates that open and close things
 

@@ -10,7 +10,7 @@ __status__ = "Development"
 
 from quart import Blueprint, request
 from quart.helpers import send_file
-from create_email import send_events_alert_email
+from create_email import send_events_alert_email, send_access_violation_alert
 import logging
 import validation_checks as VAL
 import api_common as apiVC
@@ -298,11 +298,14 @@ def _raise_on_invalid_dc_change(actor, owner_id, sup_id, stu_id, old_status, new
 
 
 def _raise_on_invalid_dc_dates(dc_id, stu_id, from_dt, to_dt):
-    qry = DB.DcForStudent.select().where((DB.DcForStudent.id != dc_id) & \
-        (DB.DcForStudent.student == stu_id))
+    """A DC's dates may not overlap another DC of the student that is not
+    deleted. A DC with no end date runs indefinitely."""
+    qry = DB.DcForStudent.select().where((DB.DcForStudent.id != dc_id) &
+        (DB.DcForStudent.student == stu_id) & (DB.DcForStudent.status != "DEL"))
     if to_dt and to_dt != '0000-00-00':
         qry = qry.where(DB.DcForStudent.effective_from <= to_dt)
-    qry = qry.where(DB.DcForStudent.effective_to >= from_dt)
+    qry = qry.where(DB.DcForStudent.effective_to.is_null() |
+                    (DB.DcForStudent.effective_to >= from_dt))
 
     if qry.exists():
         raise C.AcadStackException("DC dates overlap with an existing DC of the same student!")
@@ -371,7 +374,7 @@ def _dc_error(ex, msg):
         logging.exception(ex)
         return apiVC.error_json(str(ex))
     logging.exception(msg)
-    if "Duplicate entry " in str(ex):
+    if isinstance(ex, DB.ORM.IntegrityError):
         msg = "Duplicate record! Please check existing DC for the student."
     return apiVC.error_json(msg)
 
@@ -542,35 +545,62 @@ async def get_dc_students():
         return apiVC.error_json("Failed to fetch DC students.")
 
 
-def __dc_memberships(uid, student_id):
-    """The user's current memberships of the student's DCs (not deleted, on
-    a DC that is not deleted), latest DC first."""
+def __is_dc_member(uid, student_id):
+    """A member of any DC of the student that is not deleted: such a member
+    may read the student's reports."""
     return DB.DcMember.select().join(DB.DcForStudent).where(
         (DB.DcMember.member == uid) & (DB.DcMember.is_deleted != True) &
         (DB.DcForStudent.student == student_id) &
-        (DB.DcForStudent.status != "DEL")).order_by(DB.DcForStudent.id.desc())
+        (DB.DcForStudent.status != "DEL")).exists()
 
 
-def __is_dc_member(uid, student_id):
-    return __dc_memberships(uid, student_id).exists()
+def __approved_dc_membership(uid, student_id):
+    """The user's membership of the student's approved DC (the latest, if
+    there were several), or None. Reports are written and approved only by
+    the members of that DC."""
+    dc = DB.DcForStudent.select().where(
+        (DB.DcForStudent.student == student_id) & (DB.DcForStudent.status == "APP")
+    ).order_by(DB.DcForStudent.effective_from.desc(), DB.DcForStudent.id.desc()).first()
+    if dc is None:
+        return None
+    return DB.DcMember.select().where(
+        (DB.DcMember.dc == dc.id) & (DB.DcMember.member == uid) &
+        (DB.DcMember.is_deleted != True)).first()
 
 
 def __is_dc_chair(uid, student_id):
-    return __dc_memberships(uid, student_id).where(DB.DcMember.role == "CP").exists()
+    dcm = __approved_dc_membership(uid, student_id)
+    return dcm is not None and dcm.role == "CP"
 
 
-def __ppr_exists(stu_id, acad_sess, dcm_id):
-    q1 = DB.PhDProgressReport.select()
-    q1 = q1.where(DB.PhDProgressReport.student == stu_id)
-    q1 = q1.where(DB.PhDProgressReport.acad_session == acad_sess)
-    q1 = q1.where(DB.PhDProgressReport.dc_member == dcm_id)
-    return q1.exists()
+def __ppr_exists(stu_id, acad_sess, member_uid):
+    """Whether the member already wrote a report on the student for the
+    session, through any of their DC memberships."""
+    return DB.PhDProgressReport.select().join(DB.DcMember).where(
+        (DB.PhDProgressReport.student == stu_id) &
+        (DB.PhDProgressReport.acad_session == acad_sess) &
+        (DB.DcMember.member == member_uid)).exists()
 
 
-def __may_view_pprs_of(actor, student_id):
-    """ppr.view's own scope: a DC member of the student, or the student."""
-    return actor.allowed("ppr.view", own=lambda: actor.id == student_id or
-                         __is_dc_member(actor.id, student_id))
+def __student_reading_own(actor, student_id):
+    """The student reading the reports on themself: they see approved ones
+    only."""
+    return actor.id == student_id and not actor.has("ppr.view:any")
+
+
+def __raise_unless_may_view_pprs_of(actor, student_id):
+    """ppr.view's own scope: a DC member of the student, or the student. A
+    user who may act only on their own records (a student) asking for
+    another's reports is reported, which also locks the account."""
+    if actor.allowed("ppr.view", own=lambda: actor.id == student_id or
+                     __is_dc_member(actor.id, student_id)):
+        return
+    if actor.own_records_only:
+        send_access_violation_alert(f"User {actor.login_id} attempted to read the "
+                                    f"progress reports of user {student_id}.")
+        raise C.AcadStackException("You may see only your own progress reports. "
+                                   "This incident has been reported.")
+    raise C.AcadStackException("You must be a DC member!")
 
 
 def __ppr_roles(actor, ppr):
@@ -625,10 +655,10 @@ async def ppr_create():
             raise C.AcadStackException("Please select the student and the academic session!")
         if status not in ("DRA", "SUB"):
             raise C.AcadStackException("A new report can only be saved as a draft or submitted!")
-        dcm = __dc_memberships(actor.id, stu_id).first()
+        dcm = __approved_dc_membership(actor.id, stu_id)
         if dcm is None:
-            raise C.AcadStackException("You must be a DC member!")
-        if __ppr_exists(stu_id, acad_session, dcm.id):
+            raise C.AcadStackException("You must be a member of the student's approved DC!")
+        if __ppr_exists(stu_id, acad_session, actor.id):
             raise C.AcadStackException("DC member already submitted report "
                                        f"for {acad_session}.")
         ppr = DB.PhDProgressReport(student=stu_id, dc_member=dcm, status=status,
@@ -697,8 +727,9 @@ async def get_ppr(myid):
     try:
         actor = P.current_actor()
         ppr = __get_ppr(myid)
-        if not __may_view_pprs_of(actor, ppr.student_id):
-            raise C.AcadStackException("You must be a DC member!")
+        __raise_unless_may_view_pprs_of(actor, ppr.student_id)
+        if __student_reading_own(actor, ppr.student_id) and ppr.status != "APP":
+            raise C.AcadStackException("No such progress report!")
         return apiVC.ok_json(__ppr_dict(actor, ppr))
     except C.AcadStackException as ae:
         return apiVC.error_json(str(ae))
@@ -711,11 +742,12 @@ async def get_ppr(myid):
 async def get_pprs_for_student(myid):
     try:
         actor = P.current_actor()
-        if not __may_view_pprs_of(actor, myid):
-            raise C.AcadStackException("You must be a DC member!")
+        __raise_unless_may_view_pprs_of(actor, myid)
 
         q1 = DB.PhDProgressReport.select().join(DB.User).where(
             DB.PhDProgressReport.student.id == myid)
+        if __student_reading_own(actor, myid):
+            q1 = q1.where(DB.PhDProgressReport.status == "APP")
 
         res = []
         for ppr in q1:

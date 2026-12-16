@@ -208,7 +208,7 @@ Use this section if you supervise doctoral (PhD) students or serve on a doctoral
 To form a new committee, press **New DC** on that page.
 
 1. Look up the **student** by roll number. The supervisor must be an instructor, and student and supervisor must be from the same department.
-2. Enter the **From** and **To** dates of the committee. They must not overlap another committee of the same student.
+2. Enter the **From** and **To** dates of the committee. They must not overlap another committee of the same student; a deleted committee does not count. A committee with no **To** date runs indefinitely, so it must be given a **To** date before a later committee can be formed.
 3. Press **Add Member** to add a member from the university, or **Add External Member** and enter the name and contact. Give each member a **Role**: Member, Supervisor, Co-Supervisor or Chairperson. A committee needs at least one Member, a Supervisor and a Chairperson, otherwise AcadStack says "At least one DC member, supervisor and the DC chairperson is required!" **Remove** takes out a row you have just added.
 4. Press **Save as Draft** to keep it, or **Submit to HoD** to send it. The committee then opens as a saved committee.
 
@@ -224,7 +224,7 @@ On a saved committee, **Save** keeps your changes without changing the status, a
 
 ### Progress reports
 
-Each doctoral committee member writes a progress report on the student each session. The committee chair approves them.
+Each member of the student's approved doctoral committee writes a progress report on the student each session. The committee chair approves them. Reports cannot be written while the committee is still waiting for approval.
 
 *PhD → Progress Reports* lists the reports on a student: the DC member, status (Draft, Returned to DC Member, Submitted to DC Chair, Approved), session, whether it is satisfactory, and the remarks. Choose a student at the top (the list holds the students whose committee you are on), and narrow the list by session or status. Press **Open** to see a report.
 
@@ -238,7 +238,7 @@ To write a report, press **New Report** on that page.
 
 On your own report, **Save** keeps your changes while it is a draft or returned to you; **Action → Submit to DC Chair** sends it; **Delete** removes a draft. After you submit it you cannot change it unless the academic office returns it. Other members' reports are read-only to you.
 
-The chair opens a submitted report and uses **Action → Approve as DC Chair**. Only the chair can approve. A member can write one report per student per session.
+The chair opens a submitted report and uses **Action → Approve as DC Chair**. Only the chair of the student's approved committee can approve, and not a report the chair wrote. A member can write one report per student per session.
 
 ## Looking people up and reports
 
