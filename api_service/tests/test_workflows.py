@@ -86,21 +86,46 @@ MEMBER = actor("ppr.edit:own")
 ACAD = actor("ppr.edit:any")
 
 
-@pytest.mark.parametrize("who,old,new,chair", [
-    (MEMBER, "DRA", "SUB", False), (MEMBER, "DRA", "DRA", False),
-    (MEMBER, "SUB", "APP", True), (ACAD, "APP", "DRA", False), (ACAD, "SUB", "APP", True),
+@pytest.mark.parametrize("who,old,new,author,chair", [
+    (MEMBER, "DRA", "SUB", True, False), (MEMBER, "DRA", "DRA", True, False),
+    (MEMBER, "RET", "SUB", True, False), (MEMBER, "SUB", "APP", False, True),
+    (ACAD, "APP", "DRA", False, False), (ACAD, "SUB", "APP", False, True),
 ])
-def test_ppr_allowed(who, old, new, chair):
-    assert WF.ppr_next_status(who, old, new, chair) == new
+def test_ppr_allowed(who, old, new, author, chair):
+    assert WF.ppr_next_status(who, old, new, author, chair) == new
 
 
 @pytest.mark.parametrize("old,new", [("SUB", "DRA"), ("DRA", "APP"), ("APP", "DRA")])
 def test_ppr_member_transition_refused(old, new):
     with pytest.raises(AcadStackException, match="Cannot change the report status"):
-        WF.ppr_next_status(MEMBER, old, new, True)
+        WF.ppr_next_status(MEMBER, old, new, True, True)
+
+
+def test_only_the_author_submits_a_report():
+    with pytest.raises(AcadStackException, match="Cannot change the report status"):
+        WF.ppr_next_status(MEMBER, "DRA", "SUB", False, True)
 
 
 @pytest.mark.parametrize("who", [MEMBER, ACAD])
 def test_only_chair_approves_report(who):
     with pytest.raises(AcadStackException, match="Only DC chair"):
-        WF.ppr_next_status(who, "SUB", "APP", False)
+        WF.ppr_next_status(who, "SUB", "APP", True, False)
+
+
+@pytest.mark.parametrize("who,status,author,chair,expected", [
+    (MEMBER, "DRA", True, False, ["SUB"]), (MEMBER, "RET", True, False, ["SUB"]),
+    (MEMBER, "SUB", True, False, []), (MEMBER, "SUB", False, True, ["APP"]),
+    (MEMBER, "DRA", False, True, []), (ACAD, "SUB", False, False, ["DRA", "RET"]),
+])
+def test_ppr_allowed_statuses(who, status, author, chair, expected):
+    assert WF.ppr_allowed_statuses(who, status, author, chair) == expected
+
+
+@pytest.mark.parametrize("who,status,editable,expected", [
+    (SUP, "DRA", True, ["SUB", "DEL"]), (SUP, "SUB", False, []),
+    (DEPT, "SUB", True, ["DRA", "FTD", "RTS"]), (DEPT, "FTD", False, []),
+    (DEAN, "FTD", True, ["DRA", "SUB", "RTS", "RTH", "APP", "DEL"]),
+])
+def test_dc_allowed_statuses(who, status, editable, expected):
+    assert WF.dc_editable(who, status) == editable
+    assert WF.dc_allowed_statuses(who, status) == expected

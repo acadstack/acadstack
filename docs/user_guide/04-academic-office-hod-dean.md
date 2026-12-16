@@ -220,4 +220,6 @@ The other items in this menu (*Lists*, *Settings*, *Roles & Permissions*, *Gradi
 
 Doctoral committees (DC) are formed by the supervisor, forwarded by the head of department and approved by the dean (see [Doctoral committees and progress reports](03-faculty-and-advisors.md#doctoral-committees-and-progress-reports)). The academic section can make any change.
 
-*PhD → Search Doctoral Committee* finds committees by status, department, entry year, student or member. Use it to see which committees wait for the head of department or the dean.
+*PhD → Doctoral Committees* finds committees by status, department, entry year, student or member. Use it to see which committees wait for the head of department or the dean, and press **Open** to act on one: **Action** lists only the steps open to you at the committee's status. Deleted committees are listed only when **DC Status** is set to Deleted.
+
+*PhD → Progress Reports* finds the progress reports on any student: look the student up by roll number, then narrow the list by session or status. Open a report to return it to the DC member (**Return to DC Member**) or to move it back to draft.

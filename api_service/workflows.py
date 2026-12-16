@@ -65,13 +65,59 @@ def dc_next_status(actor, old_status, requested):
     return requested
 
 
-def ppr_next_status(actor, old_status, requested, is_chair):
-    """PhD progress report: a DC member submits the draft (DRA -> SUB) and
-    the DC chair approves it (SUB -> APP). ppr.edit:any makes any change,
-    but only the DC chair may leave a report approved."""
-    if old_status != requested and not actor.has("ppr.edit:any") \
-            and f"{old_status}>{requested}" not in ("DRA>SUB", "SUB>APP"):
-        raise AcadStackException("Cannot change the report status!")
+_DC_STATUSES = ("DRA", "SUB", "FTD", "RTS", "RTH", "APP", "DEL")
+
+
+def dc_editable(actor, status):
+    """Whether ``actor``'s dc.edit scopes let it change a DC in ``status``.
+    The caller checks that the scope covers the DC (supervisor, HoD)."""
+    return actor.has("dc.edit:any") or \
+        any(actor.has(f"dc.edit:{scope}") and status in editable
+            for scope, (editable, _) in _DC_STEPS.items())
+
+
+def dc_allowed_statuses(actor, status):
+    """The statuses dc_next_status lets ``actor`` move a DC in ``status``
+    to, in workflow order. The caller checks the scope, as for dc_editable."""
+    if actor.has("dc.edit:any"):
+        targets = set(_DC_STATUSES)
+    else:
+        targets = set()
+        for scope, (editable, tgts) in _DC_STEPS.items():
+            if actor.has(f"dc.edit:{scope}") and status in editable:
+                targets |= tgts
+    return [s for s in _DC_STATUSES if s in targets and s != status]
+
+
+# Progress report steps: the report's author (a DC member) submits a draft
+# or a returned report; the student's DC chair approves a submitted one.
+_PPR_STATUSES = ("DRA", "SUB", "RET", "APP")
+_PPR_AUTHOR_STEPS = ("DRA>SUB", "RET>SUB")
+_PPR_CHAIR_STEPS = ("SUB>APP",)
+
+
+def _ppr_step_allowed(actor, old_status, requested, is_author, is_chair):
+    step = f"{old_status}>{requested}"
+    return actor.has("ppr.edit:any") or \
+        (is_author and step in _PPR_AUTHOR_STEPS) or \
+        (is_chair and step in _PPR_CHAIR_STEPS)
+
+
+def ppr_next_status(actor, old_status, requested, is_author, is_chair):
+    """PhD progress report: the author submits the draft or a returned
+    report (DRA/RET -> SUB) and the DC chair approves it (SUB -> APP).
+    ppr.edit:any makes any change, but only the DC chair may leave a
+    report approved."""
     if requested == "APP" and not is_chair:
         raise AcadStackException("Only DC chair can approve the report!")
+    if old_status != requested and \
+            not _ppr_step_allowed(actor, old_status, requested, is_author, is_chair):
+        raise AcadStackException("Cannot change the report status!")
     return requested
+
+
+def ppr_allowed_statuses(actor, status, is_author, is_chair):
+    """The statuses ppr_next_status lets ``actor`` move a report in
+    ``status`` to."""
+    return [s for s in _PPR_STATUSES if s != status and (s != "APP" or is_chair) and
+            _ppr_step_allowed(actor, status, s, is_author, is_chair)]

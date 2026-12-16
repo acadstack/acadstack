@@ -30,7 +30,7 @@ Read [chapter 1](01-getting-started.md) first if you have not signed in before.
 | *Fees → Fees Payment Record* | Submit and see your fee payment details. |
 | *University → Academic Events* | See the dates of the academic session. |
 | *Users → Profile Photo* | Upload your photo (see [chapter 1](01-getting-started.md#your-profile-photo)). |
-| *PhD → Search Doctoral Committee* | PhD students only: see your doctoral committee. |
+| *PhD → Doctoral Committees*, *PhD → Progress Reports* | PhD students only: see your doctoral committee and the progress reports on you. |
 
 ## Dates that decide what you can do
 
@@ -202,4 +202,6 @@ Choose the instructors whose classes you attended, one at a time, when a course 
 
 ## Doctoral committee (PhD students)
 
-If your programme is PhD, the menu bar has a **PhD** menu. Open *PhD → Search Doctoral Committee* to see your doctoral committee (DC) with its members and status: Draft, Submitted to HoD, Forwarded to Dean, Returned to Supervisor, Approved, Returned to HoD or Deleted. Your supervisor forms the committee and it is approved by the head of department and the dean. You can only look at your own committee. Progress reports are written by your committee members, not by you.
+If your programme is PhD, the menu bar has a **PhD** menu. Open *PhD → Doctoral Committees* to see your doctoral committee (DC) with its members and status: Draft, Submitted to HoD, Forwarded to Dean, Returned to Supervisor, Approved or Returned to HoD. Press **Open** to see it in full. Your supervisor forms the committee and it is approved by the head of department and the dean. You can only look at your own committee.
+
+Progress reports are written by your committee members, not by you. *PhD → Progress Reports* shows the reports on you, with their status; press **Open** to read one. You cannot change them.

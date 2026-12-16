@@ -201,39 +201,44 @@ The results are shown only after the dates **Show feedback (midsem)** and **Show
 
 Use this section if you supervise doctoral (PhD) students or serve on a doctoral committee (DC).
 
-### Forming a doctoral committee
+### Doctoral committees
 
-*PhD → Doctoral Committee Formulation*.
+*PhD → Doctoral Committees* lists committees. Search by status, department, entry year, student or member, then press **Open** on a committee to see it. Deleted committees are listed only when **DC Status** is set to Deleted.
 
-1. Choose the **student**. The supervisor must be an instructor, and student and supervisor must be from the same department.
+To form a new committee, press **New DC** on that page.
+
+1. Look up the **student** by roll number. The supervisor must be an instructor, and student and supervisor must be from the same department.
 2. Enter the **From** and **To** dates of the committee. They must not overlap another committee of the same student.
-3. Press **Add Member** to add a member from the university, or **Add External Member** and enter the name and contact. Give each member a **Role**: Member, Supervisor, Co-Supervisor or Chairperson. A committee needs at least one Member, a Supervisor and a Chairperson, otherwise AcadStack says "At least one DC member, supervisor and the DC chairperson is required!"
-4. Use **Action** to save and move it along.
+3. Press **Add Member** to add a member from the university, or **Add External Member** and enter the name and contact. Give each member a **Role**: Member, Supervisor, Co-Supervisor or Chairperson. A committee needs at least one Member, a Supervisor and a Chairperson, otherwise AcadStack says "At least one DC member, supervisor and the DC chairperson is required!" **Remove** takes out a row you have just added.
+4. Press **Save as Draft** to keep it, or **Submit to HoD** to send it. The committee then opens as a saved committee.
 
 ![Doctoral committee form](../images/user_guide/faculty-dc-form.png)
 
+On a saved committee, **Save** keeps your changes without changing the status, and **Action** moves it to the next step. Both appear only when the committee is at a step that is yours; otherwise the committee is read-only. The student never changes: to form a committee for another student, start a new one. To take a saved member off the committee, tick **Delete** on their row and save.
+
 | Who | Actions | Status after |
 |---|---|---|
-| Supervisor | **Save as Draft**, **Submit to HoD**, **Delete** | Draft, Submitted to HoD, Deleted |
-| Head of department | **Forward to Dean**, **Return to Supervisor** | Forwarded to Dean, Returned to Supervisor |
-| Dean (and academic office) | **Approve**, **Return to HoD**, **Return to Supervisor**, **Save as Draft**, **Delete** | Approved, Returned to HoD, Returned to Supervisor, Draft, Deleted |
-
-*PhD → Search Doctoral Committee* finds committees by status, department, entry year, student or member.
+| Supervisor | **Submit to HoD**, **Delete** on a draft; also **Save as Draft** on a committee returned to the supervisor | Submitted to HoD, Deleted, Draft |
+| Head of department | **Forward to Dean**, **Return to Supervisor**, **Save as Draft** (on a submitted committee or one returned to the HoD) | Forwarded to Dean, Returned to Supervisor, Draft |
+| Dean (and academic office) | **Approve**, **Return to HoD**, **Return to Supervisor**, **Save as Draft**, **Submit to HoD**, **Forward to Dean**, **Delete** | the status chosen |
 
 ### Progress reports
 
 Each doctoral committee member writes a progress report on the student each session. The committee chair approves them.
 
-1. Open *PhD → Submit Progress Report*.
-2. Choose the **Student** (the list holds the students whose committee you are on) and the **Academic Session**.
-3. Tick **Satisfactory** if the progress is satisfactory, and write your **Remarks**.
-4. Use **Action**: **Save as Draft** to keep it, or **Submit to DC Chair** to send it.
+*PhD → Progress Reports* lists the reports on a student: the DC member, status (Draft, Returned to DC Member, Submitted to DC Chair, Approved), session, whether it is satisfactory, and the remarks. Choose a student at the top (the list holds the students whose committee you are on), and narrow the list by session or status. Press **Open** to see a report.
+
+To write a report, press **New Report** on that page.
+
+1. Choose the **Student** and the **Academic Session**.
+2. Tick **Satisfactory** if the progress is satisfactory, and write your **Remarks**.
+3. Press **Save as Draft** to keep it, or **Submit to DC Chair** to send it.
 
 ![Progress report](../images/user_guide/faculty-progress-report.png)
 
-The chair then uses **Approve as DC Chair**. Only the chair can approve. A member can write one report per student per session.
+On your own report, **Save** keeps your changes while it is a draft or returned to you; **Action → Submit to DC Chair** sends it; **Delete** removes a draft. After you submit it you cannot change it unless the academic office returns it. Other members' reports are read-only to you.
 
-*PhD → My Progress Reports* shows all the reports on a student: the DC member, status (Draft, Returned to DC Member, Submitted to DC Chair, Approved), session, whether it is satisfactory, and the remarks. Choose a student at the top to see theirs.
+The chair opens a submitted report and uses **Action → Approve as DC Chair**. Only the chair can approve. A member can write one report per student per session.
 
 ## Looking people up and reports
 

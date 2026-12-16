@@ -356,29 +356,15 @@
         "menu": "Fees"
     },
     {
-        "label": "Doctoral Committee Formulation",
-        "href": "#/dc.form",
-        "perm": "dc.edit",
-        "menu": "PhD",
-        "group": "Committee"
-    },
-    {
-        "label": "Search Doctoral Committee",
+        "label": "Doctoral Committees",
         "href": "#/dc.find",
         "perm": "dc.view",
         "menu": "PhD",
         "group": "Committee"
     },
     {
-        "label": "Submit Progress Report",
-        "href": "#/ppr",
-        "perm": "ppr.edit",
-        "menu": "PhD",
-        "group": "Progress"
-    },
-    {
-        "label": "My Progress Reports",
-        "href": "#/myppr",
+        "label": "Progress Reports",
+        "href": "#/ppr.find",
         "perm": "ppr.view",
         "menu": "PhD",
         "group": "Progress"
