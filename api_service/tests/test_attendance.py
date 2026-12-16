@@ -11,6 +11,7 @@ from datetime import date
 from io import BytesIO
 
 import numpy as np
+import peewee
 import pytest
 import requests
 from quart.datastructures import FileStorage
@@ -176,6 +177,7 @@ async def test_present_if_found_in_any_shot(app, setup, monkeypatch):
                                 {"name": "right.jpg", "faces_detected": 3, "matched": 2}]
     assert [s["roll_no"] for s in result["present"]] == ["2024CSB1001", "2024CSB1002"]
     assert result["absent"] == [{"roll_no": "2024CSB1003", "name": "S3 User"}]
+    assert result["other_mark"] == []
     assert result["no_registered_photo"] == []
     # The uploader made the records
     assert {a.txn_login_id for a in M.StudentAttendance.select()} == {"ins"}
@@ -214,6 +216,23 @@ async def test_photos_never_lower_an_existing_mark(app, setup, monkeypatch):
     stub_shots(monkeypatch, {"a.jpg": {setup["ce1"].id}})
     await process(app, up.id)
     assert marks() == {(setup["ce1"].id, today, "L"): "P", (setup["ce2"].id, today, "L"): "L"}
+    # The details show the marks as recorded
+    result = json.loads(M.AttendanceUpload.get_by_id(up.id).result)
+    assert (result["present"], result["absent"], result["other_mark"]) == (
+        [{"roll_no": "2024CSB1001", "name": "S1 User"}], [],
+        [{"roll_no": "2024CSB1002", "name": "S2 User", "attend": "L"}])
+
+
+async def test_student_found_by_an_earlier_upload_is_listed_present(app, setup, monkeypatch):
+    register_faces(setup["s1"], setup["s2"])
+    first = make_upload(setup["co"], shots=("first.jpg",))
+    second = make_upload(setup["co"], shots=("second.jpg",))
+    stub_shots(monkeypatch, {"first.jpg": {setup["ce1"].id}, "second.jpg": {setup["ce2"].id}})
+    await process(app, first.id)
+    await process(app, second.id)
+    result = json.loads(M.AttendanceUpload.get_by_id(second.id).result)
+    assert [s["roll_no"] for s in result["present"]] == ["2024CSB1001", "2024CSB1002"]
+    assert result["absent"] == []
 
 
 async def test_each_class_type_has_its_own_record(app, setup, monkeypatch):
@@ -239,6 +258,28 @@ async def test_failed_shot_records_nothing(app, setup, monkeypatch):
     assert up.status == "ERROR"
     assert up.error == ("Could not process photo 'right.jpg': the face recognition service "
                         "could not be reached. No attendance was recorded; use Retry.")
+
+
+@pytest.mark.parametrize("failing_step", ["recording the failure", "claiming the upload"])
+async def test_upload_is_left_retryable_when_the_db_fails(app, setup, monkeypatch, failing_step):
+    # The DB connection breaks: the upload cannot even be moved to ERROR on
+    # it, and would be left PENDING or PROCESSING with no Retry.
+    register_faces(setup["s1"])
+    up = make_upload(setup["co"])
+    stub_shots(monkeypatch, {"a.jpg": requests.ConnectionError()})
+    set_status = apiAT._set_upload_status
+
+    def broken_db(upload_id, from_status, to_status, **fields):
+        if failing_step == "claiming the upload" or to_status == "ERROR":
+            raise peewee.OperationalError("server closed the connection unexpectedly")
+        return set_status(upload_id, from_status, to_status, **fields)
+    monkeypatch.setattr(apiAT, "_set_upload_status", broken_db)
+    monkeypatch.setattr(apiAT, "FAILURE_RECORD_DELAYS", (0,))
+    await process(app, up.id)
+    up = M.AttendanceUpload.get_by_id(up.id)
+    assert (up.status, up.error) == ("ERROR", "Error when processing the photos. No "
+                                     "attendance was recorded; use Retry.")
+    assert marks() == {}
 
 
 async def test_upload_not_pending_is_not_processed_again(app, setup, monkeypatch):
@@ -397,6 +438,16 @@ async def test_daywise_attendance_has_a_row_per_class(client, auth, setup):
         ("2026-08-01", "L", 1, 2), ("2026-08-01", "P", 0, 2)]
 
 
+async def test_daywise_attendance_counts_only_enrolled_students(client, auth, setup):
+    dropped = enrol(make_user("s3", role="STU", org_id="2024CSB1003"), setup["co"],
+                    enrol_status="DROP")
+    for ce in (setup["ce1"], setup["ce2"], dropped):
+        M.StudentAttendance.create(enrollment=ce, attend_dt=date(2026, 8, 1), attend="P")
+    await auth.login("ins")
+    body = await (await client.get(f"/acadstack/daywise_att/{setup['co'].id}")).get_json()
+    assert [(r["present"], r["total"]) for r in body["body"]] == [(2, 2)]
+
+
 async def test_classes_held_count_each_class_type(client, auth, setup):
     for dt, ct in ((date(2026, 8, 1), "L"), (date(2026, 8, 1), "P"), (date(2026, 8, 2), "L")):
         for ce in (setup["ce1"], setup["ce2"]):
@@ -461,12 +512,16 @@ def test_c24_known_faces_are_sent_and_results_mapped_back(monkeypatch, tmp_path)
 
 
 def test_c24_marked_photo_is_decoded(monkeypatch, tmp_path):
-    for name in ("person.jpg", "group.jpg"):
-        (tmp_path / name).write_bytes(b"jpeg")
-    args = (str(tmp_path / "person.jpg"), str(tmp_path / "group.jpg"))
-    fake_service(monkeypatch, {"marked_image": "data:image/jpeg;base64,"
-                               + base64.b64encode(b"marked").decode()})
+    (tmp_path / "group.jpg").write_bytes(b"jpeg")
+    args = (str(tmp_path / "group.jpg"), [[0.1, 0.2], [0.3, 0.4]], 1)
+    calls = fake_service(monkeypatch, {"marked_image": "data:image/jpeg;base64,"
+                                       + base64.b64encode(b"marked").decode()})
     assert fapi.mark_person_in_photo(*args).getvalue() == b"marked"
+    url, kwargs = calls[0]
+    assert url.endswith("/mark_person_in_photo")
+    assert list(kwargs["files"]) == ["group_photo"]
+    assert json.loads(kwargs["data"]["known_encodings"]) == [[0.1, 0.2], [0.3, 0.4]]
+    assert kwargs["data"]["person_index"] == 1
     fake_service(monkeypatch, {"marked_image": None, "message": "Person not found"})
     assert fapi.mark_person_in_photo(*args) is None
 
@@ -477,3 +532,27 @@ def test_c24_text_is_written_on_the_image_field(monkeypatch, tmp_path):
                                        + base64.b64encode(b"texted").decode()})
     assert fapi.write_text_on_image(str(tmp_path / "p.jpg"), "hi", (1, 2)).getvalue() == b"texted"
     assert list(calls[0][1]["files"]) == ["image"]
+
+
+async def test_student_is_marked_in_class_photo_as_the_class_was_matched(
+        client, auth, setup, monkeypatch):
+    # Each student has their own face; the person is picked out of the whole
+    # class, as when the attendance was marked.
+    for k, s in enumerate((setup["s1"], setup["s2"])):
+        M.KnownFace.create(user=s, face_enc=apiVC.np_to_json(np.full(2, float(k))),
+                           photo="f.jpg")
+    up = make_upload(setup["co"], status="DONE")
+    calls = []
+
+    def mark(group_path, known_faces, person_index, tolerance):
+        calls.append((os.path.basename(group_path), [list(f) for f in known_faces],
+                      person_index))
+        return BytesIO(b"marked")
+    monkeypatch.setattr(fapi, "mark_person_in_photo", mark)
+    await auth.login("s2")
+    res = await client.get(f"/acadstack/get_class_photo/saved_{up.id}_a.jpg/{setup['s2'].id}")
+    assert await res.get_data() == b"marked"
+    [(photo, known_faces, index)] = calls
+    assert photo == f"saved_{up.id}_a.jpg"
+    assert sorted(known_faces) == [[0.0, 0.0], [1.0, 1.0]]
+    assert known_faces[index] == [1.0, 1.0]

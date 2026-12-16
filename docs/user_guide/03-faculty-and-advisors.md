@@ -154,9 +154,9 @@ Attendance is taken from photos of the class. AcadStack finds the faces of your 
 
 The photos are made smaller on your device before they are sent, without losing the detail needed to recognise faces. One upload can hold up to 15 MB of photos. If the page says the shots are too much for one upload, upload the rest as a second upload for the same class.
 
-AcadStack answers "Saved 3 photos for processing." The photos are processed in the background. **Recent uploads**, under the form, shows the course's uploads and updates by itself until each one is **Done** or **Failed**:
+AcadStack answers "Saved 3 photos for processing." The photos are processed in the background. **Recent uploads**, under the form, shows the course's uploads; press **Refresh** to see their latest status until each one is **Done** or **Failed**:
 
-- **Done**: press **Details** to see, for each shot, the faces found and how many were recognised, then the students marked absent and those left out for having no profile photo. Faces that were not recognised are people who are not enrolled, students without a profile photo, or faces too small or unclear in that shot.
+- **Done**: press **Details** to see, for each shot, the faces found and how many were recognised, then the students marked absent, those not found whose existing mark was kept (such as **L**, on leave), and those left out for having no profile photo. The counts are of the class's marks as recorded, so a student found by an earlier upload for the same class counts as present. Faces that were not recognised are people who are not enrolled, students without a profile photo, or faces too small or unclear in that shot.
 - **Failed**: no attendance was recorded from any of the shots, and the reason is shown, for example "Could not process photo 'IMG_0412.jpg': the face recognition service could not be reached." Press **Retry** to process the same photos again; you do not need to take them again.
 
 Students recognised in any shot are marked **P** (present) for today and that class. The other enrolled students who have a profile photo are marked **A** (absent), unless they already have a mark for the class: photos never change an existing mark to absent, so a student marked **L** (on leave) stays on leave, and a second upload for the same class can only add students who were missed.

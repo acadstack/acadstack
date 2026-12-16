@@ -880,6 +880,7 @@ daywise_attendance = """
     JOIN public.courseoffering co ON co.id=ce.course_offering_id
     JOIN public.course c ON c.id=co.course_id
     JOIN enrolment_count f on f.co_id=co.id
-    WHERE co.id=%s
+    -- Counted over the same students as the total
+    WHERE co.id=%s AND ce.enrol_status='ENRO'
     GROUP BY sa.attend_dt, sa.class_type, f.total, co.id, c.id
     ORDER BY sa.attend_dt, sa.class_type;"""

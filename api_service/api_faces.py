@@ -14,6 +14,7 @@ from zipfile import ZipFile
 from quart import request, send_file, current_app as APP
 from werkzeug.utils import secure_filename
 
+import api_attendance as apiAT
 import api_common as apiVC
 import settings as ST
 import models as DB
@@ -128,19 +129,23 @@ async def get_class_photo(file_name, user_id):
     try:
         check_own_or_any("students.academics", "user_id", user_id,
             "Cannot access other's data! Your attempt has been reported.")
-        qry = DB.KnownFace.select().where(DB.KnownFace.user == user_id)
-        gp = os.path.join(apiVC.get_upload_folder("photos"),
-                                secure_filename(file_name))
-        for kf in qry:
-            fp = os.path.join(apiVC.get_upload_folder("photos"),
-                                secure_filename(kf.photo))
-            marked = fapi.mark_person_in_photo(fp, gp, ST.get("face_match_tolerance"))
-            if not marked:
-                continue
-            return await send_file(marked,
-                     attachment_filename='marked_pic.jpg',
-                     mimetype='image/jpg')
-        
+        file_name = secure_filename(file_name)
+        gp = os.path.join(apiVC.get_upload_folder("photos"), file_name)
+        # The person is matched against their whole class, with the faces
+        # that attendance is marked with, so that the photo agrees with
+        # their attendance.
+        photo = DB.AttendancePhoto.get_or_none(DB.AttendancePhoto.file_name == file_name)
+        if photo:
+            face_encs, students, _ = apiAT.get_face_enc_and_user_info(photo.upload.offering)
+            index = next((i for i, s in enumerate(students) if s["user_id"] == user_id), None)
+            if index is not None:
+                marked = fapi.mark_person_in_photo(gp, face_encs, index,
+                                                   ST.get("face_match_tolerance"))
+                if marked:
+                    return await send_file(marked,
+                             attachment_filename='marked_pic.jpg',
+                             mimetype='image/jpg')
+
         img = fapi.write_text_on_image(gp, "User not found in photo.", (10, 50))
         return await send_file(img,
                      attachment_filename='marked_pic.jpg',

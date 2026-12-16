@@ -122,15 +122,22 @@ def write_text_on_image(photo_path, txt, bottom_left):
         return _data_url_to_buffer(response.json()["marked_image"])
 
 
-def mark_person_in_photo(person_photo_path, group_photo_path, tolerance=0.45):
-    """Returns the group photo with the person marked, or None when the
-    person is not in it."""
-    with open(person_photo_path, "rb") as person_file, open(group_photo_path, "rb") as group_file:
-        files = {
-            "person_photo": ("person.jpg", person_file, "image/jpeg"),
-            "group_photo": ("group.jpg", group_file, "image/jpeg")
+def mark_person_in_photo(group_photo_path, known_faces, person_index, tolerance=0.45):
+    """Returns the group photo with one of the known faces marked, or None
+    when that person is not in it. The faces are matched all together, as
+    find_persons_in_photo matches them.
+
+    Args:
+        known_faces: the face encodings that attendance was marked with.
+        person_index: the index in known_faces of the person to mark.
+    """
+    with open(group_photo_path, "rb") as group_file:
+        files = {"group_photo": ("group.jpg", group_file, "image/jpeg")}
+        data = {
+            "tolerance": tolerance,
+            "known_encodings": json.dumps([list(map(float, f)) for f in known_faces]),
+            "person_index": person_index,
         }
-        data = {"tolerance": tolerance}
         response = requests.post(f"{API_URL}/mark_person_in_photo", files=files, data=data,
                                  timeout=TIMEOUT)
         response.raise_for_status()

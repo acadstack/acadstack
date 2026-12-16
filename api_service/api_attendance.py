@@ -10,6 +10,7 @@ __status__ = "Development"
 
 import json
 import os
+import time
 import uuid
 from quart import Blueprint, request, current_app as APP
 from datetime import datetime as DT
@@ -26,6 +27,13 @@ import policy as P
 
 # How many of an offering's latest uploads the upload screen lists
 RECENT_UPLOADS = 20
+# Seconds to wait before each attempt to record that an upload failed when
+# the DB itself failed, so that a short DB outage leaves the upload retryable
+# rather than stuck in PROCESSING
+FAILURE_RECORD_DELAYS = (0, 10, 60)
+# Seconds to receive an upload's body in: up to 16 MiB of shots from a phone
+# on a slow mobile uplink. Quart's default is 60 s.
+UPLOAD_BODY_TIMEOUT = 600
 
 
 def init_routes(bp: Blueprint):
@@ -60,8 +68,34 @@ def _queue_upload(upload_id):
 def _run_upload(upload_id):
     # Runs as a background task on a worker thread, which needs its own
     # DB connection.
-    with DB.db.connection_context():
-        _process_upload(upload_id)
+    try:
+        with DB.db.connection_context():
+            _process_upload(upload_id)
+    except Exception:
+        # Only a DB failure gets here: _process_upload could not even record
+        # that the upload failed.
+        logging.exception(f"Error when processing attendance upload {upload_id}.")
+        _record_failure(upload_id)
+
+
+def _record_failure(upload_id):
+    """Moves an upload that could not be processed to ERROR, so that it can be
+    retried. Each attempt takes a fresh DB connection, as the one in use
+    may be broken."""
+    U = DB.AttendanceUpload
+    for delay in FAILURE_RECORD_DELAYS:
+        time.sleep(delay)
+        try:
+            with DB.db.connection_context():
+                U.update(status="ERROR", upd_ts=DT.now(), txn_no=U.txn_no + 1,
+                         error="Error when processing the photos. No attendance "
+                               "was recorded; use Retry.").where(
+                    (U.id == upload_id) & U.status.in_(("PENDING", "PROCESSING"))).execute()
+            return
+        except Exception:
+            logging.exception(f"Could not record that attendance upload {upload_id} failed.")
+    logging.error(f"Attendance upload {upload_id} is left unfinished; it is resumed "
+                  "when the server restarts.")
 
 
 def _set_upload_status(upload_id, from_status, to_status, **fields):
@@ -81,7 +115,7 @@ def _process_upload(upload_id):
     logging.info(f"Processing attendance upload ID={upload_id}")
     try:
         upload = DB.AttendanceUpload.get_by_id(upload_id)
-        face_encs, students, no_photo = _get_face_enc_and_user_info(upload.offering)
+        face_encs, students, no_photo = get_face_enc_and_user_info(upload.offering)
         found, shots = set(), []
         for photo in upload.photos.order_by(DB.AttendancePhoto.id):
             try:
@@ -99,15 +133,24 @@ def _process_upload(upload_id):
             shots.append({"name": photo.original_name, "faces_detected": faces,
                           "matched": len(names_found)})
 
-        def listed(people):
-            return [{"roll_no": s["roll_no"], "name": s["name"]} for s in people]
-
-        result = {"photos": shots,
-                  "present": listed(s for s in students if s["enrollment_id"] in found),
-                  "absent": listed(s for s in students if s["enrollment_id"] not in found),
-                  "no_registered_photo": listed(no_photo)}
         with DB.db.atomic():
-            _record_attendance(upload, [s["enrollment_id"] for s in students], found)
+            marks = _record_attendance(upload, [s["enrollment_id"] for s in students], found)
+
+            def listed(people):
+                return [{"roll_no": s["roll_no"], "name": s["name"]} for s in people]
+
+            # As recorded, which is not what this upload found when an
+            # existing mark was kept
+            result = {"photos": shots,
+                      "present": listed(s for s in students
+                                        if marks[s["enrollment_id"]] == "P"),
+                      "absent": listed(s for s in students
+                                       if marks[s["enrollment_id"]] == "A"),
+                      "other_mark": [{"roll_no": s["roll_no"], "name": s["name"],
+                                      "attend": marks[s["enrollment_id"]]}
+                                     for s in students
+                                     if marks[s["enrollment_id"]] not in ("P", "A")],
+                      "no_registered_photo": listed(no_photo)}
             if not _set_upload_status(upload_id, "PROCESSING", "DONE",
                                       error=None, result=json.dumps(result)):
                 raise C.AcadStackException("The upload changed while it was processed.")
@@ -133,10 +176,12 @@ def _record_attendance(upload, enrollment_ids, found):
     """Marks the students found present, and the others absent when they have
     no record yet for the class: photos never lower an existing mark (such as
     L, on leave), as a student may be missed by the camera. Inserting with ON
-    CONFLICT makes this safe against concurrent uploads for the same class."""
+    CONFLICT makes this safe against concurrent uploads for the same class;
+    inserting in enrollment order makes them lock the rows in the same order,
+    so they cannot deadlock. Returns the students' marks as recorded."""
     SA = DB.StudentAttendance
     now = DT.now()
-    for eid in enrollment_ids:
+    for eid in sorted(enrollment_ids):
         present = eid in found
         query = SA.insert(enrollment=eid, attend_dt=upload.attend_dt,
                           class_type=upload.class_type, attend="P" if present else "A",
@@ -150,9 +195,12 @@ def _record_attendance(upload, enrollment_ids, found):
         else:
             query = query.on_conflict_ignore()
         query.execute()
+    return dict(SA.select(SA.enrollment, SA.attend).where(
+        SA.enrollment.in_(enrollment_ids) & (SA.attend_dt == upload.attend_dt) &
+        (SA.class_type == upload.class_type)).tuples())
 
 
-def _get_face_enc_and_user_info(offering):
+def get_face_enc_and_user_info(offering):
     """The registered face encodings of the offering's enrolled students, the
     info of each of those students, and the students who have no registered
     face. Students who dropped, withdrew or were not approved are left out."""
@@ -203,6 +251,7 @@ def _check_can_mark(co_id):
 @P.require("attendance.mark")
 async def mark_attendance():
     try:
+        request.body_timeout = UPLOAD_BODY_TIMEOUT
         form = await request.form
         files = await request.files
         co = int(form.get('course_offering') or 0)

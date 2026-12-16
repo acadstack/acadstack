@@ -88,7 +88,16 @@ On a phone, the shots can be taken with the camera from this page.
     </form>
 
     <hr/>
-    <h4>Recent uploads</h4>
+    <div class="d-flex align-items-center mb-2">
+      <h4 class="mb-0">Recent uploads</h4>
+      <button v-if="co_id" type="button" class="btn btn-sm btn-outline-secondary ms-auto"
+        @click="loadUploads" :disabled="loadingUploads">
+        <i class="bi bi-arrow-clockwise"></i> Refresh
+      </button>
+    </div>
+    <p v-if="co_id && hasUnfinished" class="small text-muted">
+      Photos are processed in the background; use Refresh to see the latest status.
+    </p>
     <p v-if="!co_id">Select a course to see its uploads.</p>
     <p v-else-if="uploads.length == 0">Nothing to show yet!</p>
     <div v-else class="table-responsive">
@@ -140,6 +149,11 @@ On a phone, the shots can be taken with the camera from this page.
                   <div class="small" v-for="s in u.result.absent" :key="s.roll_no">
                     {{ s.roll_no }} {{ s.name }}</div>
                 </div>
+                <div v-if="u.result.other_mark.length" class="mb-2">
+                  <b>Not found in any shot, existing mark kept:</b>
+                  <div class="small" v-for="s in u.result.other_mark" :key="s.roll_no">
+                    {{ s.roll_no }} {{ s.name }} ({{ labelFor(AttendCodes, s.attend) }})</div>
+                </div>
                 <div v-if="u.result.no_registered_photo.length">
                   <b>Not marked (no registered photo):</b>
                   <div class="small" v-for="s in u.result.no_registered_photo" :key="s.roll_no">
@@ -168,7 +182,6 @@ const MAX_LONG_EDGE = 4032;
 const JPEG_QUALITY = 0.85;
 // The server accepts up to 16 MiB in one request.
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
-const POLL_MS = 4000;
 
 function compress(file) {
   return new Promise((resolve, reject) => {
@@ -193,7 +206,7 @@ export default {
       progress: 0,
       uploads: [],
       expanded: null,
-      pollTimer: null,
+      loadingUploads: false,
       statusLabel: { PENDING: "Waiting", PROCESSING: "Processing", DONE: "Done", ERROR: "Failed" },
       statusBadge: { PENDING: "bg-secondary", PROCESSING: "bg-info", DONE: "bg-success",
                      ERROR: "bg-danger" },
@@ -202,6 +215,12 @@ export default {
   computed: {
     ClassTypes() {
       return (this.SD && this.SD.ClassTypes) || [];
+    },
+    AttendCodes() {
+      return (this.SD && this.SD.AttendCodes) || [];
+    },
+    hasUnfinished() {
+      return this.uploads.some(u => u.status == "PENDING" || u.status == "PROCESSING");
     },
     totalBytes() {
       return this.shots.reduce((n, s) => n + s.blob.size, 0);
@@ -217,6 +236,7 @@ export default {
   watch: {
     co_id() {
       this.expanded = null;
+      this.uploads = [];
       this.loadUploads();
     },
   },
@@ -226,7 +246,6 @@ export default {
         (b)=>{vm.RunningCourses = b}, vm.setStatusMessage)
   },
   beforeUnmount() {
-    clearTimeout(this.pollTimer);
     this.clearShots();
   },
   methods: {
@@ -302,18 +321,17 @@ export default {
     },
     async loadUploads() {
       let vm = this;
-      clearTimeout(vm.pollTimer);
-      if (!vm.co_id) {
-        vm.uploads = [];
-        return;
+      const co_id = vm.co_id;
+      if (!co_id) return;
+      vm.loadingUploads = true;
+      try {
+        await vm.doHttp(true, `attendance_uploads/${co_id}`, null, (b) => {
+          // Skips the answer to an earlier request, for a course no longer selected
+          if (vm.co_id == co_id) vm.uploads = b;
+        }, vm.setStatusMessage);
+      } finally {
+        if (vm.co_id == co_id) vm.loadingUploads = false;
       }
-      await vm.doHttp(true, `attendance_uploads/${vm.co_id}`, null, (b) => {
-        vm.uploads = b;
-        // Keep the status of uploads being processed up to date
-        if (b.some(u => u.status == "PENDING" || u.status == "PROCESSING")) {
-          vm.pollTimer = setTimeout(vm.loadUploads, POLL_MS);
-        }
-      }, vm.setStatusMessage);
     },
     async retry(u) {
       let vm = this;

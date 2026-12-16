@@ -89,10 +89,13 @@ async def is_person_in_photo():
 @app.route("/mark_person_in_photo", methods=["POST"])
 async def mark_person_in_photo():
     files = await request.files
-    person_photo = files["person_photo"].read()
+    form = await request.form
     group_photo = files["group_photo"].read()
-    tolerance = float((await request.form).get("tolerance", 0.45))
-    result = service.mark_person_in_photo_bytes(person_photo, group_photo, tolerance)
+    known_faces = [np.asarray(e) for e in json.loads(form["known_encodings"])]
+    person_index = int(form["person_index"])
+    tolerance = float(form.get("tolerance", 0.45))
+    result = service.mark_person_in_photo_bytes(group_photo, known_faces, person_index,
+                                                tolerance)
     if result is None:
         return jsonify({"marked_image": None, "message": "Person not found"})
     b64_img = base64.b64encode(result.getvalue()).decode()
