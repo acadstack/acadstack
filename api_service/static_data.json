@@ -47,6 +47,11 @@
         {"id": "P", "value": "Present"},
         {"id": "L", "value": "On Leave"}
     ],
+    "ClassTypes": [
+        {"id": "L", "value": "Lecture"},
+        {"id": "T", "value": "Tutorial"},
+        {"id": "P", "value": "Lab"}
+    ],
     "FormTypes": [
         {"id": "END_SEM_FB", "value": "End-semester feedback"},
         {"id": "MID_SEM_FB", "value": "Mid-semester feedback"}

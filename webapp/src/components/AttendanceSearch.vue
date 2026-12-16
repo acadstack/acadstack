@@ -30,19 +30,21 @@ Component for showing the attendance for enrolled students in a course.
         <div class="row hdr-row">
           <div class="col-md-2">S#</div>
           <div class="col-md-2">Date</div>
-          <div class="col-md-4">Present</div>
-          <div class="col-md-4">Absent</div>
+          <div class="col-md-2">Class</div>
+          <div class="col-md-3">Present</div>
+          <div class="col-md-3">Absent</div>
         </div>
       </div>
       <div class="card-body">
         <p v-if="attData.length == 0">Nothing to show yet!</p>
-        <div class="row row-striped" v-for="(s, i) in attData" :key="s.id">
+        <div class="row row-striped" v-for="(s, i) in attData" :key="s.attend_dt + s.class_type">
           <div class="col-md-2">{{i+1}}</div>
           <div class="col-md-2">
-            <a :href="'#/co.att/'+co_id+'/'+s.attend_dt">{{s.attend_dt}}</a>
+            <a :href="`#/co.att/${co_id}/${s.attend_dt}/${s.class_type}`">{{s.attend_dt}}</a>
           </div>
-          <div class="col-md-4">{{s.present}}</div>
-          <div class="col-md-4">{{s.total - s.present}}</div>
+          <div class="col-md-2">{{labelFor(SD.ClassTypes, s.class_type)}}</div>
+          <div class="col-md-3">{{s.present}}</div>
+          <div class="col-md-3">{{s.total - s.present}}</div>
         </div>
       </div>
     </div>

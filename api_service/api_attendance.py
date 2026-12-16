@@ -8,11 +8,13 @@ __status__ = "Development"
 """
 
 
+import json
 import os
 import uuid
 from quart import Blueprint, request, current_app as APP
 from datetime import datetime as DT
 import logging
+import requests
 import validation_checks as VAL
 import api_common as apiVC
 import settings as ST
@@ -22,101 +24,180 @@ import face_api_proxy as fapi
 import policy as P
 
 
+# How many of an offering's latest uploads the upload screen lists
+RECENT_UPLOADS = 20
+
+
 def init_routes(bp: Blueprint):
     bp.add_url_rule('/att_find', view_func=attendance_find, methods=['POST'])
     bp.add_url_rule('/mark_attendance', view_func=mark_attendance, methods=['POST'])
+    bp.add_url_rule('/attendance_uploads/<int:co_id>', view_func=get_attendance_uploads,
+                    methods=['GET'])
+    bp.add_url_rule('/attendance_upload_retry/<int:upload_id>',
+                    view_func=retry_attendance_upload, methods=['POST'])
     bp.add_url_rule('/get_student_att_details/<int:my_id>', view_func=get_student_attendance_details,
                        methods=['GET'])
     bp.add_url_rule('/daywise_att/<int:co_id>', view_func=get_daywise_attendance, methods=['GET'])
-    bp.add_url_rule('/course_attd_on_date/<int:co_id>/<string:att_dt>', view_func=get_course_attd_on_date, methods=['GET'])
+    bp.add_url_rule('/course_attd_on_date/<int:co_id>/<string:att_dt>/<string:class_type>',
+                    view_func=get_course_attd_on_date, methods=['GET'])
 
 
-def _process_attendance_photos(ap_id):
+def _class_types():
+    return {e["id"] for e in C.static_data_json()["ClassTypes"]}
+
+
+# ---- Processing an upload ----
+#
+# An upload is all the shots of one class. A student is present when found in
+# any shot. The upload's DB row holds its state, so that nothing accepted is
+# lost: processing resumes after a restart (resume_attendance_uploads) and a
+# failed upload can be retried without taking the shots again.
+
+def _queue_upload(upload_id):
+    APP.add_background_task(_run_upload, upload_id)
+
+
+def _run_upload(upload_id):
     # Runs as a background task on a worker thread, which needs its own
     # DB connection.
     with DB.db.connection_context():
-        __process_attendance_photo(ap_id)
+        _process_upload(upload_id)
 
 
-def __process_attendance_photo(ap_id):
-    logging.info(f"Processing attendance photo ID={ap_id}")
-    ap = None
+def _set_upload_status(upload_id, from_status, to_status, **fields):
+    """Moves the upload from one status to another; returns False if it was
+    not in from_status. The update keeps txn_login_id, the uploader."""
+    U = DB.AttendanceUpload
+    return U.update(status=to_status, upd_ts=DT.now(), txn_no=U.txn_no + 1, **fields).where(
+        (U.id == upload_id) & (U.status == from_status)).execute() == 1
+
+
+def _process_upload(upload_id):
+    # Claiming the upload makes a second run of the same upload (e.g. resumed
+    # at startup and retried) do nothing.
+    if not _set_upload_status(upload_id, "PENDING", "PROCESSING"):
+        logging.info(f"Attendance upload {upload_id} is not pending. Ignoring.")
+        return
+    logging.info(f"Processing attendance upload ID={upload_id}")
     try:
-        ap = DB.AttendancePhoto.get_by_id(ap_id)
-        if ap.status == "DONE":
-            logging.warning(f"Attendance record {ap_id} "
-                            "already processed. Ignoring.")
-            return
-        
-        face_encs, user_info = _get_face_enc_and_user_info(ap)
-        file_path = os.path.join(apiVC.get_upload_folder("photos"), ap.file_name)
-        tpl = fapi.find_persons_in_photo(file_path,
-                                         (face_encs, user_info),
-                                         ST.get("face_match_tolerance"))
+        upload = DB.AttendanceUpload.get_by_id(upload_id)
+        face_encs, students, no_photo = _get_face_enc_and_user_info(upload.offering)
+        found, shots = set(), []
+        for photo in upload.photos.order_by(DB.AttendancePhoto.id):
+            try:
+                file_path = os.path.join(apiVC.get_upload_folder("photos"), photo.file_name)
+                names_found, _, faces, _ = fapi.find_persons_in_photo(
+                    file_path, (face_encs, students), ST.get("face_match_tolerance"))
+            except Exception as ex:
+                # All or nothing: a student found only in this shot would be
+                # marked absent.
+                logging.exception(f"Error when matching faces in {photo.file_name}.")
+                raise C.AcadStackException(
+                    f"Could not process photo '{photo.original_name}': "
+                    f"{_shot_failure_reason(ex)}. No attendance was recorded; use Retry.")
+            found.update(s["enrollment_id"] for s in names_found)
+            shots.append({"name": photo.original_name, "faces_detected": faces,
+                          "matched": len(names_found)})
 
-        names_found, names_missing, len_grp_faces, im_b64 = tpl
-        logging.info(f"Total faces={len_grp_faces}, known={len(names_found)},"
-                     f" missing={len(names_missing)}")
-        all_faces = []
-        all_faces.extend(names_found)
-        all_faces.extend(names_missing)
+        def listed(people):
+            return [{"roll_no": s["roll_no"], "name": s["name"]} for s in people]
 
-        with DB.db.atomic() as txn:
-            for user in all_faces:
-                is_present = False
-                if any(x for x in names_found if x["enrollment_id"] == user["enrollment_id"]):
-                    # Mark user present
-                    is_present = True
-
-                sar = DB.StudentAttendance.select().where(
-                    (DB.StudentAttendance.enrollment_id == user['enrollment_id']) &
-                    (DB.StudentAttendance.attend_dt == ap.attend_dt)
-                )
-                if len(sar) == 0:
-                    sar = DB.StudentAttendance()
-                    sar.enrollment = user['enrollment_id']
-                    sar.attend_dt = ap.attend_dt
-                    sar.attend = "P" if is_present else "A"
-                    apiVC.save_entity(sar)
-                else:
-                    # Retain an existing P when marking via class photo
-                    if is_present or sar[0].attend == "P":
-                        sar[0].attend = "P"
-                    else:
-                        sar[0].attend = "A"
-                    apiVC.update_entity(DB.StudentAttendance, sar[0])
-            
-            ap.status = "DONE"
-            apiVC.update_entity(DB.AttendancePhoto, ap)
-            txn.commit()
-        logging.info(f"Updated the attendance records for photo ID: {ap_id}")
-    except Exception as ex:
-        msg = "Error when processing attendance marking task."
-        logging.exception(msg)
-        if ap:
-            ap.status = "ERROR"
-            apiVC.update_entity(DB.AttendancePhoto, ap)
+        result = {"photos": shots,
+                  "present": listed(s for s in students if s["enrollment_id"] in found),
+                  "absent": listed(s for s in students if s["enrollment_id"] not in found),
+                  "no_registered_photo": listed(no_photo)}
+        with DB.db.atomic():
+            _record_attendance(upload, [s["enrollment_id"] for s in students], found)
+            if not _set_upload_status(upload_id, "PROCESSING", "DONE",
+                                      error=None, result=json.dumps(result)):
+                raise C.AcadStackException("The upload changed while it was processed.")
+        logging.info(f"Updated the attendance records for upload ID: {upload_id}")
+    except C.AcadStackException as ae:
+        _set_upload_status(upload_id, "PROCESSING", "ERROR", error=str(ae))
+    except Exception:
+        logging.exception(f"Error when processing attendance upload {upload_id}.")
+        _set_upload_status(upload_id, "PROCESSING", "ERROR",
+                           error="Error when processing the photos. No attendance "
+                                 "was recorded; use Retry.")
 
 
-def _get_face_enc_and_user_info(ap):
+def _shot_failure_reason(ex):
+    if isinstance(ex, FileNotFoundError):
+        return "the saved photo file is missing"
+    if isinstance(ex, (requests.ConnectionError, requests.Timeout)):
+        return "the face recognition service could not be reached"
+    return "the face recognition service failed on it"
+
+
+def _record_attendance(upload, enrollment_ids, found):
+    """Marks the students found present, and the others absent when they have
+    no record yet for the class: photos never lower an existing mark (such as
+    L, on leave), as a student may be missed by the camera. Inserting with ON
+    CONFLICT makes this safe against concurrent uploads for the same class."""
+    SA = DB.StudentAttendance
+    now = DT.now()
+    for eid in enrollment_ids:
+        present = eid in found
+        query = SA.insert(enrollment=eid, attend_dt=upload.attend_dt,
+                          class_type=upload.class_type, attend="P" if present else "A",
+                          txn_login_id=upload.txn_login_id, ins_ts=now, upd_ts=now)
+        if present:
+            query = query.on_conflict(
+                conflict_target=[SA.enrollment, SA.attend_dt, SA.class_type],
+                update={SA.attend: "P", SA.upd_ts: now, SA.txn_no: SA.txn_no + 1,
+                        SA.txn_login_id: upload.txn_login_id},
+                where=(SA.attend != "P"))
+        else:
+            query = query.on_conflict_ignore()
+        query.execute()
+
+
+def _get_face_enc_and_user_info(offering):
+    """The registered face encodings of the offering's enrolled students, the
+    info of each of those students, and the students who have no registered
+    face. Students who dropped, withdrew or were not approved are left out."""
     face_encs = []
     user_info = []
-        
-    for ce in ap.offering.enrollments:
+    no_photo = []
+    for ce in offering.enrollments.where(DB.CourseEnrollment.enrol_status == "ENRO"):
+        info = {"enrollment_id": ce.id,
+                "user_id": ce.student.id,
+                "login_id": ce.student.login_id,
+                "roll_no": ce.student.person.org_id,
+                "name": ce.student.get_full_name()}
         kf = ce.student.known_faces
         if kf:
             face_encs.append(apiVC.json_to_np(kf[0].face_enc))
-            obj = {"enrollment_id": ce.id,
-                        "user_id": ce.student.id,
-                        "login_id": ce.student.login_id,
-                        "name": ce.student.get_full_name()}
-            user_info.append(obj)
+            user_info.append(info)
         else:
             logging.warning(f"No face encoding found for {ce.student.login_id}")
+            no_photo.append(info)
     if not face_encs:
         raise C.AcadStackException("None of the enrolled students have their "
                             "photos in the database!")
-    return face_encs,user_info
+    return face_encs, user_info, no_photo
+
+
+async def resume_attendance_uploads():
+    """Queues the uploads that were accepted but not finished when the server
+    stopped. The server runs as one process, so an upload still PROCESSING at
+    startup was interrupted. Async, as background tasks can be added only
+    from the event loop."""
+    U = DB.AttendanceUpload
+    with DB.db.connection_context():
+        U.update(status="PENDING").where(U.status == "PROCESSING").execute()
+        pending = [u.id for u in U.select(U.id).where(U.status == "PENDING")]
+    for upload_id in pending:
+        _queue_upload(upload_id)
+    if pending:
+        logging.info(f"Resumed {len(pending)} attendance uploads.")
+
+
+def _check_can_mark(co_id):
+    if not P.current_actor().allowed("attendance.mark",
+                                     own=lambda: VAL.validate_course_instructor(co_id)):
+        raise C.AcadStackException("Insufficient privileges. Only the course "
+                                   "coordinator can upload attendance.")
 
 
 @P.require("attendance.mark")
@@ -124,38 +205,83 @@ async def mark_attendance():
     try:
         form = await request.form
         files = await request.files
-        co = form.get('course_offering')
+        co = int(form.get('course_offering') or 0)
+        class_type = form.get('class_type')
         photos = files.getlist("group_photos")
+        if not co:
+            return apiVC.error_json("Please select the course.")
         if not photos:
             return apiVC.error_json("Please select at least one photo.")
-        if not P.current_actor().allowed("attendance.mark",
-                                         own=lambda: VAL.validate_course_instructor(co)):
-            return apiVC.error_json("Insufficient privileges. Only the course coordinator can upload attendance.")
+        if class_type not in _class_types():
+            return apiVC.error_json("Please select the type of class.")
+        _check_can_mark(co)
 
         # Raises exception when change not allowed
-        VAL.validate_coff_status(int(co))
-        ap_ids = []
-        with DB.db.atomic() as txn:
-            for ph in photos:
-                f_nm = "ATTEND_{0}.jpg".format(uuid.uuid4())
-                file_path = os.path.join(apiVC.get_upload_folder("photos"), f_nm)
-                await ph.save(file_path)
-                ap = DB.AttendancePhoto(attend_dt = DT.now(), 
-                        status = "PENDING", offering=int(co),
-                        file_name=f_nm)
-                if apiVC.save_entity(ap) != 1:
-                    raise C.AcadStackException("Could not save the attendance file record.")
-                
-                ap_ids.append(ap.id)
+        VAL.validate_coff_status(co)
+        saved = []
+        for ph in photos:
+            f_nm = "ATTEND_{0}.jpg".format(uuid.uuid4())
+            await ph.save(os.path.join(apiVC.get_upload_folder("photos"), f_nm))
+            saved.append((f_nm, os.path.basename(ph.filename or f_nm)[:200]))
 
-            txn.commit()
+        with DB.db.atomic():
+            upload = DB.AttendanceUpload(offering=co, attend_dt=DT.now(),
+                                         class_type=class_type, status="PENDING")
+            apiVC.save_entity(upload)
+            for f_nm, original_name in saved:
+                apiVC.save_entity(DB.AttendancePhoto(upload=upload, file_name=f_nm,
+                                                     original_name=original_name))
 
-        for apid in ap_ids:
-            APP.add_background_task(_process_attendance_photos, apid)
-
-        return apiVC.ok_json(f"Saved {len(photos)} photos for processing.")
+        _queue_upload(upload.id)
+        return apiVC.ok_json({"upload_id": upload.id,
+                              "message": f"Saved {len(photos)} photos for processing."})
+    except C.AcadStackException as ae:
+        return apiVC.error_json(str(ae))
     except Exception as ex:
         msg = "Error when saving attendance photos."
+        logging.exception(msg)
+        return apiVC.error_json(msg)
+
+
+@P.require("attendance.mark")
+async def get_attendance_uploads(co_id):
+    try:
+        _check_can_mark(co_id)
+        U = DB.AttendanceUpload
+        uploads = U.select().where(U.offering == co_id).order_by(-U.id).limit(RECENT_UPLOADS)
+        data = [{"id": u.id, "attend_dt": u.attend_dt.isoformat(), "class_type": u.class_type,
+                 "uploaded_by": u.txn_login_id,
+                 "uploaded_at": u.ins_ts.strftime("%Y-%m-%d %H:%M"),
+                 "status": u.status, "error": u.error,
+                 "result": json.loads(u.result) if u.result else None,
+                 "photos": [p.original_name for p in
+                            u.photos.order_by(DB.AttendancePhoto.id)]}
+                for u in uploads]
+        return apiVC.ok_json(data)
+    except C.AcadStackException as ae:
+        return apiVC.error_json(str(ae))
+    except Exception as ex:
+        msg = "Error when fetching the attendance uploads."
+        logging.exception(msg)
+        return apiVC.error_json(msg)
+
+
+@P.require("attendance.mark")
+async def retry_attendance_upload(upload_id):
+    try:
+        upload = DB.AttendanceUpload.get_or_none(DB.AttendanceUpload.id == upload_id)
+        if not upload:
+            return apiVC.error_json("Upload not found.")
+        _check_can_mark(upload.offering_id)
+        VAL.validate_coff_status(upload.offering_id)
+        if not _set_upload_status(upload_id, "ERROR", "PENDING", error=None):
+            return apiVC.error_json("Only a failed upload can be retried.")
+        _queue_upload(upload_id)
+        return apiVC.ok_json("Submitted the photos for processing again.")
+    except C.AcadStackException as ae:
+        return apiVC.error_json(str(ae))
+    except Exception as ex:
+        msg = "Error when retrying the attendance upload."
         logging.exception(msg)
         return apiVC.error_json(msg)
 
@@ -191,10 +317,14 @@ async def attendance_find():
         return apiVC.error_json(msg)
 
 
-def __get_attendance_photos(co, attend_dt):
-    res = co.attendance_photos.where(
-            (DB.AttendancePhoto.is_deleted != True) &
-            (DB.AttendancePhoto.attend_dt == attend_dt))
+def __get_attendance_photos(co, attend_dt, class_type):
+    """The shots of the class's processed uploads; failed ones are not
+    evidence of attendance."""
+    U = DB.AttendanceUpload
+    res = DB.AttendancePhoto.select().join(U).where(
+            (U.offering == co) & (U.attend_dt == attend_dt) &
+            (U.class_type == class_type) & (U.status == "DONE") &
+            (DB.AttendancePhoto.is_deleted != True)).order_by(DB.AttendancePhoto.id)
     return [p.file_name for p in res]
 
 
@@ -211,9 +341,10 @@ async def get_student_attendance_details(my_id):
             acad_session = ce[0].course_offering.acad_session
             
             data = [{"lectureDate": attd.attend_dt,
+                     "classType": attd.class_type,
                      "attendance": attd.attend,
                      "photos": __get_attendance_photos(
-                                ce[0].course_offering, attd.attend_dt),
+                                ce[0].course_offering, attd.attend_dt, attd.class_type),
                      "remarks": attd.remarks}
                     for attd in attendance]
 
@@ -252,7 +383,7 @@ async def get_daywise_attendance(co_id):
 
 
 @P.require("attendance.view")
-async def get_course_attd_on_date(co_id, att_dt):
+async def get_course_attd_on_date(co_id, att_dt, class_type):
     try:
         if not P.current_actor().allowed("attendance.view", own=lambda:
                 VAL.validate_course_instructor(co_id, coordinator_only=False)):
@@ -260,6 +391,7 @@ async def get_course_attd_on_date(co_id, att_dt):
         aq = DB.StudentAttendance.select().join(DB.CourseEnrollment)
         aq = aq.join(DB.User).join(DB.Person)
         aq = aq.where(DB.StudentAttendance.attend_dt == att_dt)
+        aq = aq.where(DB.StudentAttendance.class_type == class_type)
         aq = aq.where(DB.CourseEnrollment.course_offering == co_id)
         if aq.exists():
             data = [{"attend": x.attend, \

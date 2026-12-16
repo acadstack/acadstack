@@ -147,7 +147,7 @@ Messages you may meet:
 
 ### Workflow labels
 
-The second tab, **Workflow labels**, is for the words the application itself uses: course statuses, enrolment statuses, attendance codes, calendar event names and so on. AcadStack's logic depends on these codes, so you cannot add or remove one. You can change the label people see.
+The second tab, **Workflow labels**, is for the words the application itself uses: course statuses, enrolment statuses, attendance codes, class types (lecture, tutorial, lab), calendar event names and so on. AcadStack's logic depends on these codes, so you cannot add or remove one. You can change the label people see.
 
 1. Click **Workflow labels**.
 2. Edit the text next to a code, for example change "Credit for Minor" to "Credit towards Minor".

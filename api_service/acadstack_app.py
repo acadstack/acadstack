@@ -102,6 +102,9 @@ def create_app(is_testing=False):
             # Brings a new or older database up to date before any request.
             migrate.migrate()
     myapp.before_serving(init_db)
+    if not is_testing:
+        # After init_db, which brings the schema up to date
+        myapp.before_serving(apiAT.resume_attendance_uploads)
 
     myapp.context_processor(C.add_user_to_session)
     myapp.before_request(C.init_db_connection)

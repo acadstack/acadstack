@@ -68,7 +68,7 @@ async def get_known_faces():
 @app.route("/get_faces_from_photo", methods=["POST"])
 async def get_faces_from_photo():
     file = (await request.files).get("image")
-    encodings, locations, _ = service.get_faces_from_photo(file.read())
+    encodings, locations = service.get_faces_from_photo(file.read())
     encodings = [e.tolist() for e in encodings]
     return jsonify({
         "encodings": encodings,

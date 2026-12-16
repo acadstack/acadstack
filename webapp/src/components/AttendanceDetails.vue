@@ -14,7 +14,8 @@ specific course in which he/she is enrolled.
         <div class="card-header">
           <div class="row hdr-row">
             <div class="col-md-1">S#</div>
-            <div class="col">Lecture/lab date</div>
+            <div class="col">Date</div>
+            <div class="col">Class</div>
             <div class="col">Attendance</div>
             <div class="col">Photos</div>
             <div class="col">Remarks</div>
@@ -22,9 +23,10 @@ specific course in which he/she is enrolled.
         </div>
         <div class="card-body">
           <p v-if="attend.records.length == 0">Nothing to show yet!</p>
-          <div class="row row-striped" v-for="(s, i) in attend.records" :key="s.id">
+          <div class="row row-striped" v-for="(s, i) in attend.records" :key="s.lectureDate + s.classType">
             <div class="col-md-1">{{i+1}}</div>
             <div class="col">{{s.lectureDate}}</div>
+            <div class="col">{{labelFor(SD.ClassTypes, s.classType)}}</div>
             <div class="col">{{s.attendance}}</div>
             <div class="col">
               <span v-if="s.photos.length == 0">No classroom photos.</span>

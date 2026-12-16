@@ -5,7 +5,7 @@ Component for showing the attendance records for a course on a date.
 -->
 <template>
   <div class="container-fluid">
-    <p class="h6">Attendance details for date: {{att_dt}}</p>
+    <p class="h6">Attendance details for {{labelFor(SD.ClassTypes, class_type)}} on {{att_dt}}</p>
     <div class="card">
       <div class="card-header">
         <div class="row hdr-row">
@@ -38,6 +38,7 @@ export default {
     return {
       co_id: 0,
       att_dt: "",
+      class_type: "",
       data: []
     };
   },
@@ -47,13 +48,14 @@ export default {
     let vm = this;
     vm.co_id = vm.$route.params.co_id;
     vm.att_dt = vm.$route.params.att_dt;
+    vm.class_type = vm.$route.params.class_type;
     await vm.load()
   },
   methods: {
     async load() {
       console.log("Loading attendance details for course.");
       let vm = this;
-      await vm.doHttp(true, `course_attd_on_date/${vm.co_id}/${vm.att_dt}`,
+      await vm.doHttp(true, `course_attd_on_date/${vm.co_id}/${vm.att_dt}/${vm.class_type}`,
         null, (b)=>{vm.data = b}, vm.setStatusMessage)
     }
   }
