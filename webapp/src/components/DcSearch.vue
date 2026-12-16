@@ -6,7 +6,11 @@ Component for Doctoral committee
 -->
 <template>
   <div class="container-fluid">
-    <h4>Search Doctoral Committee</h4>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h4 class="mb-0">Doctoral Committees</h4>
+      <button v-if="hasPermission('dc.edit')" type="button" class="btn btn-primary"
+        @click="$router.push({ name: 'dc.new' })">New DC</button>
+    </div>
     <div class="row mb-2">
       <div class="col-md-3">
         <label for="dcs">DC Status</label>
@@ -87,9 +91,13 @@ Component for Doctoral committee
           <div class="col-md-2">Status</div>
           <div class="col-md-2">Remarks</div>
         </div>
-        <p v-if="dcs.length == 0">No DC found yet!</p>
+        <p v-if="dcs.length == 0">No DC found yet! Deleted DCs show only when
+          the DC Status filter is set to Deleted.</p>
         <div class="row mb-2" v-for="(r, idx) in dcs" :key="r.id">
-          <div class="col-md-1">{{ idx + 1 }}</div>
+          <div class="col-md-1">
+            {{ idx + 1 }}.
+            <a :href="'#/dc/' + r.id" class="btn btn-sm btn-outline-primary">Open</a>
+          </div>
           <div class="col-md-5">
             Student:<a :href="'#/user.detail/'+r.student.user_id">
             {{ r.student.first_name }} {{ r.student.last_name
@@ -117,8 +125,7 @@ Component for Doctoral committee
             {{ r.effective_from }} to {{ r.effective_to }}
           </div>
           <div class="col-md-2">
-            <a :href="'#/dc.form/'+r.id">
-            {{ labelFor(SD.DcStatuses, r.status) }}</a>
+            {{ labelFor(SD.DcStatuses, r.status) }}
           </div>
           <div class="col-md-2">
             {{ r.remarks }}
@@ -149,17 +156,18 @@ export default {
     console.log("Creating DcSearch");
   },
   async mounted() {
-    if (sessionStorage.dcSrchRes != undefined) {
-      this.dcs = JSON.parse(sessionStorage.dcSrchRes);
-    }
-    if (sessionStorage.dcSrchCrit != undefined) {
-      this.sc = JSON.parse(sessionStorage.dcSrchCrit);
+    // Re-run the last search, so that DCs changed meanwhile show as they are now
+    const crit = sessionStorage.getItem("dcSrchCrit");
+    if (crit) {
+      this.sc = JSON.parse(crit);
+      await this.search();
+    } else if (this.isStudent) {
+      // A student sees only their own DC: show it straight away
+      this.sc = { student_id: this.thisUser.id };
+      await this.search();
     }
   },
   methods: {
-    showDc(stu_id) {
-      this.$router.push({ name: 'dc.form', params: { stu_id } })
-    },
     onStudentSelect(c) {
       this.sc.student_id = c.user_id;
       this.studentLookupQry = "";
@@ -170,14 +178,13 @@ export default {
     },
     async search() {
       let vm = this;
-      if (vm.sc == {}) {
+      if (!Object.values(vm.sc).some((v) => v)) {
         vm.setStatusMessage("Please supply valid search criteria.");
       } else {
         await vm.doHttp(false, "dc_find", vm.sc,
           (b)=>{
             vm.dcs = b;
-            sessionStorage.dcSrchRes = JSON.stringify(vm.dcs);
-            sessionStorage.dcSrchCrit = JSON.stringify(vm.sc);
+            sessionStorage.setItem("dcSrchCrit", JSON.stringify(vm.sc));
           }, vm.setStatusMessage);
       }
     },
@@ -186,8 +193,7 @@ export default {
       this.dcs = [];
       this.resetStdLookup = !this.resetStdLookup;
       this.resetMemLookup = !this.resetMemLookup;
-      sessionStorage.dcSrchRes = undefined;
-      sessionStorage.dcSrchCrit = undefined;
+      sessionStorage.removeItem("dcSrchCrit");
     },
   },
 };

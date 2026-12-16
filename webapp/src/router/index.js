@@ -340,8 +340,13 @@ const appRoutes = [{
   component:  StudentStrength
 },
 {
-  name: 'dc.form',
-  path: '/dc.form/:stu_id?',
+  name: 'dc.new',
+  path: '/dc.new',
+  component:  DcDetails
+},
+{
+  name: 'dc.edit',
+  path: '/dc/:dc_id',
   component:  DcDetails
 },
 {
@@ -365,8 +370,13 @@ const appRoutes = [{
   component:  GenerateDegreeCertifcate
 },
 {
-  name: 'ppr',
-  path: '/ppr/:ppr_id?',
+  name: 'ppr.new',
+  path: '/ppr.new',
+  component:  PhdProgressReport
+},
+{
+  name: 'ppr.edit',
+  path: '/ppr/:ppr_id',
   component:  PhdProgressReport
 },
 {
@@ -375,8 +385,8 @@ const appRoutes = [{
   component:  TranscriptReport
 },
 {
-  name: 'myppr',
-  path: '/myppr',
+  name: 'ppr.find',
+  path: '/ppr.find',
   component:  MyPhdProgressReports
 },
 {

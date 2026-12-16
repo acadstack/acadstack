@@ -428,21 +428,6 @@ async def test_student_cannot_see_others_docs(client, auth, db):
     assert body["status"] == "ERROR"
 
 
-# ---- DC chair lookup ----
-
-async def test_dc_chair_lookup_only_for_self(client, auth, db):
-    stu = make_user("stu", role="STU", degree="PHD")
-    cp = make_user("cp", role="FAC")
-    fac = make_user("fac", role="FAC")
-    dc = M.DcForStudent.create(student=stu, status="DRA", effective_from="2026-01-01")
-    M.DcMember.create(dc=dc, member=cp, role="CP")
-    await auth.login("fac")
-    body = await (await client.get(f"/acadstack/isdcc/{cp.id}/{stu.id}")).get_json()
-    assert body["status"] == "ERROR"
-    assert (await (await client.get(f"/acadstack/isdcc/{fac.id}/{stu.id}")).get_json()) == \
-        {"status": "OK", "body": False}
-
-
 # ---- course_save author ----
 
 def make_course(author):

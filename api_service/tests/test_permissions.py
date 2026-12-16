@@ -52,7 +52,6 @@ ROLE_CHECKS = {
     "dates_search": LOGIN,
     "sessions_list": LOGIN,
     "dc_details": LOGIN,
-    "dc_save": ['ACA', 'DEA', 'FAC', 'HOD'],
     "dc_search": LOGIN,
     "degree_wise_students": ['ACA', 'DEA'],
     "delete_doc": LOGIN,
@@ -124,7 +123,6 @@ ROLE_CHECKS = {
     "grades_upload": ['ACA', 'DEA', 'FAC'],
     "index": PUBLIC,
     "instructor_lookup": LOGIN,
-    "is_dc_chair": LOGIN,
     "kface_add": LOGIN,
     "kface_bulk_add": ['ACA'],
     "load_course_slot_timings": ['ACA', 'DEA', 'SUP'],
@@ -140,7 +138,6 @@ ROLE_CHECKS = {
     "save_course_instructor_feedback": LOGIN,
     "save_course_slot_timings": ['ACA', 'DEA', 'SUP'],
     "save_feedback_form": ['ACA', 'DEA'],
-    "save_progress_report": LOGIN,
     "save_registration_fees_txn_info": LOGIN,
     "save_setting": ['SUP'],
     "save_vocab": ['SUP'],
@@ -165,7 +162,7 @@ INLINE_GATES = {
         "user_find", "find_students", "upload_student_doc", "wfnote_save", "wfnote_delete",
         "download_course_enrollments", "download_course_enrolments",
         "download_catwise_earned_credits", "credits_earned_report", "course_lect_in_session",
-        "earned_credit_check", "get_dc_students", "save_progress_report")},
+        "earned_credit_check", "get_dc_students")},
     # role in config "hide_course_stats_from" (["STU"])
     "fetch_stats": _but("STU"),
     # if not is_user_in_role("STU"): return error
@@ -174,14 +171,10 @@ INLINE_GATES = {
 
 # Routes where a role got through the gate but could never get past the body:
 # the attendance ones only to an instructor of the course, which the
-# instructor lookup never offers students or the placement cell; the progress
-# report ones only to a DC member of the student, which a student never is.
+# instructor lookup never offers students or the placement cell.
 NARROWED = {
     "get_daywise_attendance": _but("STU", "PLA"),
     "get_course_attd_on_date": _but("STU", "PLA"),
-    "get_ppr": _but("STU"),
-    "get_pprs_for_student": _but("STU"),
-    "is_dc_chair": _but("STU"),
 }
 
 NEW_ROUTES = {"get_permissions": ["SUP"], "save_role_permissions": ["SUP"],
@@ -201,7 +194,14 @@ NEW_ROUTES = {"get_permissions": ["SUP"], "save_role_permissions": ["SUP"],
               # users.edit at any scope passes the gate; the body then needs users.edit:any
               "admin_gen_prk": LOGIN,
               # no permission: the body requires a logged-in user
-              "change_password": PUBLIC}
+              "change_password": PUBLIC,
+              # dc_save split into create and update (dc.edit)
+              "dc_create": ['ACA', 'DEA', 'FAC', 'HOD'],
+              "dc_update": ['ACA', 'DEA', 'FAC', 'HOD'],
+              # save_progress_report split into create, update and delete (ppr.edit)
+              "ppr_create": _but("STU"),
+              "ppr_update": _but("STU"),
+              "ppr_delete": _but("STU")}
 
 EXPECTED = {**ROLE_CHECKS, **INLINE_GATES, **NARROWED, **NEW_ROUTES}
 
@@ -251,8 +251,8 @@ SCOPES = {
     "dc.view": {"own": ["STU"], "any": _but("STU")},
     # _raise_on_invalid_dc_change: FAC supervisor, HOD of dept, ACA/DEA any
     "dc.edit": {"own": ["FAC"], "dept": ["HOD"], "any": ["ACA", "DEA"]},
-    # __is_dc_member_or_admin: ACA/DEA/SUP or DC member
-    "ppr.view": {"own": _but("STU", "ACA", "DEA", "SUP"), "any": ["ACA", "DEA", "SUP"]},
+    # __is_dc_member_or_admin: ACA/DEA/SUP or DC member; students their own reports
+    "ppr.view": {"own": _but("ACA", "DEA", "SUP"), "any": ["ACA", "DEA", "SUP"]},
     "ppr.edit": {"own": _but("STU", "ACA", "DEA", "SUP"), "any": ["ACA", "DEA", "SUP"]},
 }
 
@@ -586,7 +586,7 @@ def alerts(client, monkeypatch):
 async def test_student_submitting_progress_report_is_reported_and_locked(client, auth, alerts):
     stu = make_user("stu", role="STU")
     await auth.login("stu")
-    body = await _post(client, "ppr_save", {"student": stu.id})
+    body = await _post(client, "ppr_create", {"student": stu.id})
     assert body["status"] == "ERROR" and "reported" in body["body"]
     assert [s for _, s in alerts] == ["AcadStack access violation alert"]
     assert M.User.get_by_id(stu.id).is_locked
