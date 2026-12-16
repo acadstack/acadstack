@@ -99,6 +99,24 @@ The [user guide](docs/user_guide/README.md) explains the day-to-day use of the a
 1. Open `http://localhost:5300/acadstack/app/index.html` Change the port as per your config.json setting.
 1. Login using ID `acad.user` and password `abcd1234`
 
+### Restoring an old database dump
+
+To rebuild a database from a plain-SQL `pg_dump` of an older instance, even one whose schema is older,
+run this from `api_service/`:
+
+```bash
+python restore_dump.py config.json path/to/dump.sql --yes
+```
+
+It **replaces everything** in the database named in `config.json`, and that database must already exist.
+The script creates the current schema and copies the dump's rows into it, keeping their ids. It adds the
+baseline's roles, role grants and list entries that the dump lacks, and takes permissions from the
+baseline. It prints a row count for each table. If a schema change would drop data the dump holds, or a
+new required column has no value, it stops and leaves the dump as loaded. To handle such a column, add a
+value to `FILL` in `restore_dump.py`. Uploaded files are not in the dump. The script needs `psql`, which
+the backend Docker image lacks, so with Docker run it from the host, with `config.json` pointing at the
+exposed Postgres port.
+
 
 ## Docker based deployment
 

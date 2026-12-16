@@ -1,0 +1,92 @@
+import shutil
+import subprocess
+from datetime import date
+
+import pytest
+
+import migrate
+import models as M
+import restore_dump
+from conftest import _load_test_config, enrol, make_offering, make_user
+
+pytestmark = pytest.mark.skipif(not (shutil.which("pg_dump") and shutil.which("psql")),
+                                reason="needs the pg_dump and psql programs")
+
+# Turns the freshly migrated test schema into an "older" one, before dumping it.
+OLDER_SCHEMA = """
+    ALTER TABLE public.studentattendance DROP COLUMN class_type;
+    CREATE TABLE public.retired (id int);
+    DELETE FROM public.rolepermission WHERE role = 'STU' AND permission = 'ppr.view:own';
+    UPDATE public.role SET label = 'Learner' WHERE code = 'STU';
+    UPDATE public.permission SET description = 'old text' WHERE code = 'ppr.view:own';
+"""
+
+
+@pytest.fixture
+def old_dump(db, tmp_path):
+    """Returns a function that dumps the test database, made to look older by
+    ``OLDER_SCHEMA`` plus the given SQL. Rebuilds the test schema afterwards."""
+    cfg = _load_test_config()
+    student = make_user("stu1")
+    enrolment = enrol(student, make_offering())
+    db.execute_sql("INSERT INTO public.studentattendance "
+                   "(is_deleted, txn_no, ins_ts, upd_ts, attend, enrollment_id, attend_dt, class_type) "
+                   "VALUES (false, 1, now(), now(), 'P', %s, %s, 'L')", (enrolment.id, date(2026, 8, 3)))
+
+    def make(extra_sql=""):
+        db.execute_sql(OLDER_SCHEMA + extra_sql)
+        path = tmp_path / "old.sql"
+        subprocess.run(["pg_dump", "-f", str(path), cfg["db_name"]], env=restore_dump._pg_env(cfg), check=True)
+        return cfg, str(path)
+
+    yield make
+    db.execute_sql("DROP SCHEMA IF EXISTS legacy CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+    migrate.migrate()
+
+
+def _attendance_columns():
+    return {r[0] for r in M.db.execute_sql(
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'studentattendance'")}
+
+
+def _schemas():
+    return {r[0] for r in M.db.execute_sql(
+        "SELECT nspname FROM pg_namespace WHERE nspname IN ('public', 'legacy')")}
+
+
+def test_restore_keeps_old_rows_and_adds_new_seeds(old_dump, monkeypatch):
+    cfg, path = old_dump()
+    student_id = M.User.get(M.User.login_id == "stu1").id
+    monkeypatch.setattr(restore_dump, "FILL", {"studentattendance": {"class_type": "'L'"}})
+
+    report = restore_dump.restore(cfg, path)
+
+    assert _schemas() == {"public"}
+    assert M.User.get(M.User.login_id == "stu1").id == student_id
+    assert [(a.attend, a.class_type) for a in M.StudentAttendance.select()] == [("P", "L")]
+    # Old rows win; seed rows the dump lacks are added; permissions come from the baseline.
+    assert M.Role.get(M.Role.code == "STU").label == "Learner"
+    assert M.RolePermission.select().where(M.RolePermission.role == "STU",
+                                           M.RolePermission.permission == "ppr.view:own").exists()
+    assert M.Permission.get(M.Permission.code == "ppr.view:own").description != "old text"
+    assert ("retired", 0, "dropped", 0) in report
+    assert ("rolepermission", M.RolePermission.select().count() - 1,
+            M.RolePermission.select().count() - 1, 1) in report
+    # New rows get ids after the restored ones.
+    assert make_user("stu2").id > student_id
+
+
+def test_restore_stops_rather_than_lose_data(old_dump):
+    cfg, path = old_dump("ALTER TABLE public.course ADD COLUMN retired_note text;"
+                         "UPDATE public.course SET retired_note = 'kept';")
+
+    with pytest.raises(RuntimeError) as err:
+        restore_dump.restore(cfg, path)
+
+    assert "studentattendance.class_type: new NOT NULL column" in str(err.value)
+    assert "course.retired_note: the column is gone" in str(err.value)
+    # Rolled back: the database holds the dump as it was loaded.
+    assert _schemas() == {"public"}
+    assert "class_type" not in _attendance_columns()
+    assert M.User.select().where(M.User.login_id == "stu1").exists()
