@@ -140,18 +140,26 @@ The academic office assigns you as the advisor of a group of students, usually a
 
 ## Attendance
 
-Attendance is taken from a class photo. AcadStack finds the faces of your enrolled students in the photo.
+Attendance is taken from photos of the class. AcadStack finds the faces of your enrolled students in them. A large room can take several shots: a student is present if found in any of them, so the shots may overlap.
 
 **Before you start:** each student must have uploaded a profile photo (*Users → Profile Photo*, see [chapter 1](01-getting-started.md#your-profile-photo)). A student with no photo cannot be recognised and is left out. If none of your students has a photo, AcadStack says "None of the enrolled students have their photos in the database!".
 
-1. Open *Courses → Mark Attendance*.
+1. Open *Courses → Mark Attendance*. On a phone you can take the shots from this page.
 2. Choose the **Course**. The list shows your offerings that are running.
-3. Press **Choose File** and pick one or more class photos (.jpg). Use several photos if one cannot show everyone.
-4. Press **Check** and confirm.
+3. Choose the **Class**: **Lecture**, **Tutorial** or **Lab**. Each has its own attendance, so a lecture and a lab on the same day are two classes.
+4. Add the shots. **Take photo** opens the camera on a phone; take one shot each time and press it again for the next. **Choose photos** picks photos already on the device. Each shot shows as a small picture; press **✕** to drop one. Stand closer to the back rows rather than zooming out, so that every face is clear.
+5. Press **Upload** and confirm.
 
 ![Taking attendance from a photo](../images/user_guide/faculty-mark-attendance.png)
 
-AcadStack answers "Saved 1 photos for processing." The photos are processed in the background, so the result is not on the screen at once. Students recognised in the photos are marked **P** (present) for today. The other enrolled students who have a profile photo are marked **A** (absent). A student already marked present today stays present if another photo does not show them.
+The photos are made smaller on your device before they are sent, without losing the detail needed to recognise faces. One upload can hold up to 15 MB of photos. If the page says the shots are too much for one upload, upload the rest as a second upload for the same class.
+
+AcadStack answers "Saved 3 photos for processing." The photos are processed in the background. **Recent uploads**, under the form, shows the course's uploads; press **Refresh** to see their latest status until each one is **Done** or **Failed**:
+
+- **Done**: press **Details** to see, for each shot, the faces found and how many were recognised, then the students marked absent, those not found whose existing mark was kept (such as **L**, on leave), and those left out for having no profile photo. The counts are of the class's marks as recorded, so a student found by an earlier upload for the same class counts as present. Faces that were not recognised are people who are not enrolled, students without a profile photo, or faces too small or unclear in that shot.
+- **Failed**: no attendance was recorded from any of the shots, and the reason is shown, for example "Could not process photo 'IMG_0412.jpg': the face recognition service could not be reached." Press **Retry** to process the same photos again; you do not need to take them again.
+
+Students recognised in any shot are marked **P** (present) for today and that class. The other enrolled students who have a profile photo are marked **A** (absent), unless they already have a mark for the class: photos never change an existing mark to absent, so a student marked **L** (on leave) stays on leave, and a second upload for the same class can only add students who were missed.
 
 Only the coordinator of the course can take attendance. Otherwise AcadStack says "Insufficient privileges. Only the course coordinator can upload attendance."
 
@@ -159,7 +167,7 @@ Only the coordinator of the course can take attendance. Otherwise AcadStack says
 
 Open *Courses → View Attendance*, choose a **Course** and how to **Show results**:
 
-- **Day-wise**: for each date, how many were present and absent. Open a date to see who and the photos.
+- **Day-wise**: for each date and class (lecture, tutorial or lab), how many were present and absent. Open a date to see who and the photos.
 - **Student-wise**: a list of the course's students with roll number, name, enrolment type, status and attendance percentage.
 
 A student sees the same record for themselves from their Student Record.

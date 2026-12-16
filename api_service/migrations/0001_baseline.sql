@@ -75,10 +75,9 @@ CREATE TABLE public.attendancephoto (
     ins_ts timestamp without time zone NOT NULL,
     upd_ts timestamp without time zone NOT NULL,
     txn_login_id character varying(40),
-    offering_id bigint NOT NULL,
-    attend_dt date NOT NULL,
+    upload_id bigint NOT NULL,
     file_name character varying(200) NOT NULL,
-    status character varying(15) NOT NULL
+    original_name character varying(200) NOT NULL
 );
 
 CREATE SEQUENCE public.attendancephoto_id_seq
@@ -89,6 +88,30 @@ CREATE SEQUENCE public.attendancephoto_id_seq
     CACHE 1;
 
 ALTER SEQUENCE public.attendancephoto_id_seq OWNED BY public.attendancephoto.id;
+
+CREATE TABLE public.attendanceupload (
+    id bigint NOT NULL,
+    is_deleted boolean NOT NULL,
+    txn_no integer NOT NULL,
+    ins_ts timestamp without time zone NOT NULL,
+    upd_ts timestamp without time zone NOT NULL,
+    txn_login_id character varying(40),
+    offering_id bigint NOT NULL,
+    attend_dt date NOT NULL,
+    class_type character varying(2) NOT NULL,
+    status character varying(15) NOT NULL,
+    error text,
+    result text
+);
+
+CREATE SEQUENCE public.attendanceupload_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE public.attendanceupload_id_seq OWNED BY public.attendanceupload.id;
 
 CREATE TABLE public.studentadvisor (
     id bigint NOT NULL,
@@ -551,6 +574,7 @@ CREATE TABLE public.studentattendance (
     attend character varying(2) NOT NULL,
     enrollment_id bigint NOT NULL,
     attend_dt date NOT NULL,
+    class_type character varying(2) NOT NULL,
     remarks character varying(500)
 );
 
@@ -752,6 +776,8 @@ ALTER TABLE ONLY public.academicmilestone ALTER COLUMN id SET DEFAULT nextval('p
 
 ALTER TABLE ONLY public.attendancephoto ALTER COLUMN id SET DEFAULT nextval('public.attendancephoto_id_seq'::regclass);
 
+ALTER TABLE ONLY public.attendanceupload ALTER COLUMN id SET DEFAULT nextval('public.attendanceupload_id_seq'::regclass);
+
 ALTER TABLE ONLY public.studentadvisor ALTER COLUMN id SET DEFAULT nextval('public.studentadvisor_id_seq'::regclass);
 
 ALTER TABLE ONLY public.course ALTER COLUMN id SET DEFAULT nextval('public.course_id_seq'::regclass);
@@ -817,6 +843,9 @@ ALTER TABLE ONLY public.academicmilestone
 
 ALTER TABLE ONLY public.attendancephoto
     ADD CONSTRAINT attendancephoto_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY public.attendanceupload
+    ADD CONSTRAINT attendanceupload_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY public.studentadvisor
     ADD CONSTRAINT studentadvisor_pkey PRIMARY KEY (id);
@@ -915,11 +944,15 @@ CREATE INDEX academicmilestone_student_id ON public.academicmilestone USING btre
 
 CREATE INDEX academicmilestone_txn_no ON public.academicmilestone USING btree (txn_no);
 
-CREATE INDEX attendancephoto_offering_id ON public.attendancephoto USING btree (offering_id);
+CREATE UNIQUE INDEX attendancephoto_file_name ON public.attendancephoto USING btree (file_name);
 
-CREATE UNIQUE INDEX attendancephoto_offering_id_attend_dt_file_name ON public.attendancephoto USING btree (offering_id, attend_dt, file_name);
+CREATE INDEX attendancephoto_upload_id ON public.attendancephoto USING btree (upload_id);
 
 CREATE INDEX attendancephoto_txn_no ON public.attendancephoto USING btree (txn_no);
+
+CREATE INDEX attendanceupload_offering_id ON public.attendanceupload USING btree (offering_id);
+
+CREATE INDEX attendanceupload_txn_no ON public.attendanceupload USING btree (txn_no);
 
 CREATE INDEX studentadvisor_txn_no ON public.studentadvisor USING btree (txn_no);
 
@@ -1025,7 +1058,7 @@ CREATE INDEX setting_txn_no ON public.setting USING btree (txn_no);
 
 CREATE INDEX studentattendance_enrollment_id ON public.studentattendance USING btree (enrollment_id);
 
-CREATE UNIQUE INDEX studentattendance_enrollment_id_attend_dt ON public.studentattendance USING btree (enrollment_id, attend_dt);
+CREATE UNIQUE INDEX studentattendance_enrollment_id_attend_dt_class_type ON public.studentattendance USING btree (enrollment_id, attend_dt, class_type);
 
 CREATE INDEX studentattendance_txn_no ON public.studentattendance USING btree (txn_no);
 
@@ -1084,7 +1117,10 @@ ALTER TABLE ONLY public.academicmilestone
     ADD CONSTRAINT academicmilestone_student_id_fkey FOREIGN KEY (student_id) REFERENCES public."user"(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.attendancephoto
-    ADD CONSTRAINT attendancephoto_offering_id_fkey FOREIGN KEY (offering_id) REFERENCES public.courseoffering(id) ON DELETE CASCADE;
+    ADD CONSTRAINT attendancephoto_upload_id_fkey FOREIGN KEY (upload_id) REFERENCES public.attendanceupload(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY public.attendanceupload
+    ADD CONSTRAINT attendanceupload_offering_id_fkey FOREIGN KEY (offering_id) REFERENCES public.courseoffering(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY public.studentadvisor
     ADD CONSTRAINT studentadvisor_student_id_fkey FOREIGN KEY (student_id) REFERENCES public."user"(id);

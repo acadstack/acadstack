@@ -19,15 +19,26 @@ import logging
 import cv2
 import face_recognition as fr
 import numpy as np
+from PIL import Image, ImageOps
+
+from app.matching import assign_faces
 
 
 class FaceCountError(Exception):
     """A photo that must hold one face holds none or several."""
 
 
+def _load_image(source):
+    """Loads an image file (a path or a file object) as an RGB array, turned
+    upright as its EXIF orientation says. Phones save a portrait photo as a
+    landscape image with an orientation tag, and fr.load_image_file ignores
+    the tag, which leaves the faces on their side for the face detector."""
+    with Image.open(source) as im:
+        return np.array(ImageOps.exif_transpose(im).convert("RGB"))
+
+
 def get_face_encoding(image_bytes):
-    f = io.BytesIO(image_bytes)
-    image = fr.load_image_file(f)
+    image = _load_image(io.BytesIO(image_bytes))
     fenc = fr.face_encodings(image, num_jitters=15, model="large")
     if len(fenc) != 1:
         raise FaceCountError("The photo must show exactly one face, but {0} "
@@ -57,7 +68,7 @@ def get_known_faces(images_glob):
     known_faces = []
     known_names = []
     for f in file_paths:
-        image = fr.load_image_file(f)
+        image = _load_image(f)
         fenc = fr.face_encodings(image, num_jitters=15, model="large")
         if fenc:
             known_faces.append(fenc[0])
@@ -76,7 +87,7 @@ def get_faces_from_photo(photo_bytes):
         A tuple whose first item is the list of face encodings and
         second item is the list of locations of those faces in the photo.
     """
-    image = fr.load_image_file(io.BytesIO(photo_bytes))
+    image = _load_image(io.BytesIO(photo_bytes))
     face_loc = fr.face_locations(image)
     face_enc = fr.face_encodings(image, num_jitters=5, model="large", known_face_locations=face_loc)
     return face_enc, face_loc
@@ -108,26 +119,24 @@ def find_persons_in_photo(group_photo_bytes, known_faces_data, tolerance=0.45):
         kn_faces, kn_names = known_faces_data
 
     grp_faces, face_loc = get_faces_from_photo(group_photo_bytes)
-    names_found = []
-    names_missing = []
-    face_locs_found = []
-
-    if grp_faces:
-        for idx, kf in enumerate(kn_faces):
-            matches = fr.compare_faces(grp_faces, kf, tolerance=tolerance)
-            face_distances = fr.face_distance(grp_faces, kf)
-            best_match_index = np.argmin(face_distances)
-            if matches[best_match_index]:
-                names_found.append(kn_names[idx])
-                face_locs_found.append(face_loc[best_match_index])
-            else:
-                names_missing.append(kn_names[idx])
-    else:
+    if not grp_faces:
         logging.debug("No faces found in group photo")
+    face_of = _face_of_known(kn_faces, grp_faces, tolerance)
+    names_found = [kn_names[i] for i in range(len(kn_faces)) if i in face_of]
+    names_missing = [kn_names[i] for i in range(len(kn_faces)) if i not in face_of]
+    face_locs_found = [face_loc[face_of[i]] for i in range(len(kn_faces)) if i in face_of]
 
-    image = fr.load_image_file(io.BytesIO(group_photo_bytes))
+    image = _load_image(io.BytesIO(group_photo_bytes))
     return (names_found, names_missing, len(grp_faces),
             mark_faces(image, face_locs_found))
+
+
+def _face_of_known(kn_faces, grp_faces, tolerance):
+    """Maps the index of each known face found in the photo to the index of
+    its face in the photo. Each face in the photo is one person, so it can
+    match one known face only."""
+    distances = [fr.face_distance(grp_faces, kf) for kf in kn_faces] if grp_faces else []
+    return dict(assign_faces(distances, tolerance))
 
 
 def mark_faces(image, face_loc, as_buff=False):
@@ -163,37 +172,33 @@ def is_person_in_photo_bytes(person_photo_bytes, group_photo_bytes, tolerance=0.
     return True in matches
 
 
-def mark_person_in_photo_bytes(person_photo, group_photo, tolerance=0.45):
-    """Marks the given person (face) if present in a group photo.
+def mark_person_in_photo_bytes(group_photo, known_faces, person_index, tolerance=0.45):
+    """Marks one of the known faces in a group photo. The faces are matched
+    as find_persons_in_photo matches them, so a person is marked on the face
+    that counted them present, and not marked when they were not found.
 
     Arguments:
-        person_photo {bytes} -- Content of the person't photo to check for.
-        There should be only one face present in this photo.
         group_photo {bytes} -- Content of the group photo.
+        known_faces -- Encodings of all the known faces that were matched.
+        person_index {int} -- Index in known_faces of the person to mark.
 
     Keyword Arguments:
         tolerance {float} -- How much distance between faces to consider
         it a match. Lower is more strict (default: {0.45})
 
     Returns:
-        If successful then returns the image with person marked.
+        The image with the person marked, or None when they are not in it.
     """
     grp_faces, face_loc = get_faces_from_photo(group_photo)
-    faces, flocs = get_faces_from_photo(person_photo)
-    if not grp_faces:
+    face = _face_of_known(known_faces, grp_faces, tolerance).get(person_index)
+    if face is None:
         return None
-    matches = fr.compare_faces(grp_faces, faces[0], tolerance=tolerance)
-    face_distances = fr.face_distance(grp_faces, faces[0])
-    bmi = np.argmin(face_distances)
-    if matches[bmi]:
-        image = fr.load_image_file(io.BytesIO(group_photo))
-        return mark_faces(image, face_loc[bmi:bmi+1], as_buff=True)
-    else:
-        return None
+    image = _load_image(io.BytesIO(group_photo))
+    return mark_faces(image, face_loc[face:face + 1], as_buff=True)
 
 
 def write_text_on_image_bytes(image_bytes, txt, bottom_left):
-    image = fr.load_image_file(io.BytesIO(image_bytes))
+    image = _load_image(io.BytesIO(image_bytes))
     font = cv2.FONT_HERSHEY_DUPLEX
     cv2.putText(image, txt, bottom_left, font, 1.0, (255, 0, 0), 2)
     return _encode_image(image, as_buff=True)

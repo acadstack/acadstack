@@ -182,7 +182,7 @@ Your details at the top are read-only. If something is wrong, ask the academic o
 
 ## Attendance
 
-Press the percentage in the **Attd.** column of the Student Record to see the attendance for that course by date: **P** for present, with a classroom photo if the instructor marked attendance from a photo. You cannot change attendance. If a mark is wrong, speak to the instructor.
+Press the percentage in the **Attd.** column of the Student Record to see the attendance for that course by date and class (lecture, tutorial or lab): **P** for present, with the classroom photos if the instructor marked attendance from photos. Open a photo to see your face marked in it. You cannot change attendance. If a mark is wrong, speak to the instructor.
 
 ## Course feedback
 

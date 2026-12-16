@@ -396,7 +396,7 @@ const appRoutes = [{
 },
 {
   name: 'CourseAttendance',
-  path: '/co.att/:co_id/:att_dt',
+  path: '/co.att/:co_id/:att_dt/:class_type',
   component: CourseAttendance
 }
 ]

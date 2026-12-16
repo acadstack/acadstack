@@ -195,6 +195,9 @@ NEW_ROUTES = {"get_permissions": ["SUP"], "save_role_permissions": ["SUP"],
               "admin_gen_prk": LOGIN,
               # no permission: the body requires a logged-in user
               "change_password": PUBLIC,
+              # attendance.mark, like mark_attendance whose uploads they list and retry
+              "get_attendance_uploads": ['ACA', 'FAC'],
+              "retry_attendance_upload": ['ACA', 'FAC'],
               # dc_save split into create and update (dc.edit)
               "dc_create": ['ACA', 'DEA', 'FAC', 'HOD'],
               "dc_update": ['ACA', 'DEA', 'FAC', 'HOD'],

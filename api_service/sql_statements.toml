@@ -63,22 +63,24 @@ course_attendance = """
         FROM studentattendance sa
         JOIN courseenrollment ce ON ce.id = sa.enrollment_id
         WHERE ce.course_offering_id = %s
-        GROUP BY sa.attend_dt
+        -- One class per date and class type (lecture, tutorial, lab)
+        GROUP BY sa.attend_dt, sa.class_type
         ORDER BY sa.attend_dt
     ) AS t
     GROUP BY EXTRACT(WEEK FROM t.dates)
     ORDER BY EXTRACT(WEEK FROM t.dates)::INT;"""
 
-course_lectures_in_session = """SELECT count(*) as Lecture, 
-    lc.acad_session, lc.code, lc.title from
-    (SELECT count(*) as student, o.acad_session, c.code,
-    c.title FROM public.studentattendance a 
-    join public.courseenrollment e on e.id=a.enrollment_id 
-    join public.courseoffering o on o.id=e.course_offering_id 
-    join public.course c on c.id=o.course_id 
-    group by o.acad_session, o.course_id, a.attend_dt) as lc 
-    group by lc.code, lc.acad_session 
-    having lc.acad_session = %s ORDER BY lc.code;"""
+# Classes held per course: one per date and class type with attendance.
+course_lectures_in_session = """SELECT
+    COUNT(DISTINCT (a.attend_dt, a.class_type)) AS lectures,
+    o.acad_session, c.code, c.title
+    FROM public.studentattendance a
+    JOIN public.courseenrollment e ON e.id=a.enrollment_id
+    JOIN public.courseoffering o ON o.id=e.course_offering_id
+    JOIN public.course c ON c.id=o.course_id
+    WHERE o.acad_session = %s
+    GROUP BY o.acad_session, c.id
+    ORDER BY c.code;"""
 
 credits_earned_report = """
     WITH student_credits AS (
@@ -868,12 +870,17 @@ daywise_attendance = """
     FROM public.courseenrollment ce
     WHERE ce.enrol_status='ENRO' GROUP BY ce.course_offering_id)
 
-    SELECT COUNT(*) present, f.total, sa.attend_dt, co.acad_session,
-    c.title, c.code
+    -- One row per class: date and class type (lecture, tutorial, lab)
+    SELECT COUNT(*) FILTER (WHERE sa.attend='P') present, f.total,
+    -- ISO date, as the screen puts it in the class's link
+    to_char(sa.attend_dt, 'YYYY-MM-DD') attend_dt, sa.class_type,
+    co.acad_session, c.title, c.code
     FROM public.studentattendance sa
     JOIN public.courseenrollment ce ON ce.id=sa.enrollment_id
     JOIN public.courseoffering co ON co.id=ce.course_offering_id
     JOIN public.course c ON c.id=co.course_id
     JOIN enrolment_count f on f.co_id=co.id
-    WHERE co.id=%s AND sa.attend='P'
-    GROUP BY sa.attend_dt, co.id, c.id;"""
+    -- Counted over the same students as the total
+    WHERE co.id=%s AND ce.enrol_status='ENRO'
+    GROUP BY sa.attend_dt, sa.class_type, f.total, co.id, c.id
+    ORDER BY sa.attend_dt, sa.class_type;"""

@@ -356,12 +356,14 @@ class StudentAttendance(BaseModel):
                                  backref="attendance",
                                  on_delete="CASCADE")
     attend_dt = ORM.DateField(default=DT.now)
+    # A ClassTypes code of static_data.json: L(ecture), T(utorial) or P (lab)
+    class_type = ORM.CharField(max_length=2, default="L")
     remarks = ORM.CharField(max_length=500, null=True)
 
     class Meta:
         indexes = (
-            # Unique index
-            (('enrollment', 'attend_dt'), True),
+            # One record per student, day and class type
+            (('enrollment', 'attend_dt', 'class_type'), True),
         )
 
 
@@ -611,20 +613,34 @@ class AcademicMilestone(BaseModel):
             (('dc', 'student', 'milestone'), True),
         )
 
-class AttendancePhoto(BaseModel):
+class AttendanceUpload(BaseModel):
+    """One upload of classroom shots, which together mark one class.
+
+    The row, not the in-memory task, holds the state of the work, so an
+    accepted upload is finished after a restart or retried after a failure.
+    The uploader is txn_login_id.
+    """
     offering = ORM.ForeignKeyField(CourseOffering,
-                                 backref="attendance_photos",
+                                 backref="attendance_uploads",
                                  on_delete="CASCADE")
     attend_dt = ORM.DateField(default=DT.now)
-    file_name = ORM.CharField(max_length=200)
-    # DONE, PENDING, ERROR
+    # A ClassTypes code, as StudentAttendance.class_type
+    class_type = ORM.CharField(max_length=2, default="L")
+    # PENDING -> PROCESSING -> DONE or ERROR
     status = ORM.CharField(max_length=15, default="PENDING")
+    error = ORM.TextField(null=True)
+    # JSON summary of the outcome, shown to the uploader
+    result = ORM.TextField(null=True)
 
-    class Meta:
-        indexes = (
-            # Unique index
-            (('offering', 'attend_dt', 'file_name'), True),
-        )
+
+class AttendancePhoto(BaseModel):
+    """One shot of an attendance upload."""
+    upload = ORM.ForeignKeyField(AttendanceUpload, backref="photos",
+                                 on_delete="CASCADE")
+    # Name of the saved file in the photos upload folder
+    file_name = ORM.CharField(max_length=200, unique=True)
+    # Name of the file on the uploader's device, for messages
+    original_name = ORM.CharField(max_length=200)
 
 class VocabItem(BaseModel):
     """An entry of a list that differs between universities, such as the
