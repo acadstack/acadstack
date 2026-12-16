@@ -40,7 +40,9 @@ def _migration_files() -> dict[int, Path]:
     return dict(sorted(files.items()))
 
 
-def _apply_migrations() -> list[str]:
+def apply_migrations() -> list[str]:
+    """Applies the pending migration files, without seeding any user.
+    Returns the names of the applied files."""
     M.db.execute_sql("""CREATE TABLE IF NOT EXISTS public.schema_migrations (
                             version integer PRIMARY KEY,
                             name text NOT NULL,
@@ -83,7 +85,7 @@ def migrate() -> list[str]:
     with M.db.connection_context():
         M.db.execute_sql("SELECT pg_advisory_lock(%s)", (_LOCK_KEY,))
         try:
-            applied = _apply_migrations()
+            applied = apply_migrations()
             _seed_superuser()
         finally:
             M.db.execute_sql("SELECT pg_advisory_unlock(%s)", (_LOCK_KEY,))
