@@ -28,7 +28,7 @@ The sections below follow the menu, top to bottom. Read **First login** and **Ro
 10. [Manage Batch Advisors](#10-manage-batch-advisors)
 11. [A suggested order, and a final check](#11-a-suggested-order-and-a-final-check)
 
-Screens save the row you edit when you press its save button, and show a short message at the top of the page. A message that does not start with "Saved" tells you what to fix.
+Screens save the row you edit when you press its save button, and show a short message in the middle of the screen. A message that does not start with "Saved" tells you what to fix.
 
 ## 1. First login
 
@@ -50,7 +50,7 @@ Other people log in with the login id you give them. A user created from a file 
 
 A **role** is a kind of user, such as Student, Faculty or Academic Section. A **permission** is one thing a role may do. Everything a user can see or do comes from the permissions of their role. Each user has one role.
 
-A new installation comes with ten roles: Student, Academic Section, Faculty, Head of Dept., Dean of Academics, Superuser, Guest, Placement Cell, Advisor and Research Section. You can change their permissions, rename them, and add your own.
+A new installation comes with nine roles: Student, Academic Section, Faculty, Head of Dept., Dean of Academics, Superuser, Guest, Placement Cell and Research Section. There is no separate advisor role: a batch advisor is a faculty member you assign to students (see [Manage Batch Advisors](#10-manage-batch-advisors)). You can change their permissions, rename them, and add your own.
 
 The Superuser role holds every permission the setup screens need. If your office staff will do the setup, you can instead give them users with the **Academic Section** role, which holds them too.
 
@@ -164,6 +164,7 @@ Each setting is one row with its own save button. Press the button on the row yo
 | Setting | What it does | Default |
 |---|---|---|
 | `max_credits` | The most credits a student may enrol for in one session (1 to 100). | 24 |
+| `credit_structure` | The parts in which a course's credits are written, as labels joined by `-`, with no spaces. The course form shows one box per part, and the last part is always the credits. For example `L-T-P-C` for lecture, tutorial, practical and credits. | L-T-P-S-C |
 | `face_match_tolerance` | How strictly photo attendance matches faces (above 0, up to 1). Lower is stricter. | 0.45 |
 | `lockout_limit` | How many wrong password-reset keys, and how many keys issued, are allowed for a login before it is locked out (1 to 100). | 5 |
 | `page_size` | Rows per page in search results (1 to 500). | 25 |
@@ -175,10 +176,13 @@ Each setting is one row with its own save button. Press the button on the row yo
 | `app_url` | The web address of this application, starting with `http://` or `https://`. Given to users in emails. | blank |
 | `terms_url` | The web address of your terms-of-use page, starting with `http://` or `https://`. Shown as a link on the login pages. A blank value hides the link. | blank |
 | `guide_url` | The web address of your user guide, starting with `http://` or `https://`. Shown as a link on the login pages, the Home page and the Help page. A blank value hides the link. | blank |
+| `grades_instructions_url` | The web address of a page with your extra instructions for grade submission this session, starting with `http://` or `https://`. Shown inside the *Upload Grades* screen, under "Additional Instructions Specific to This Session". The page must allow being shown inside another site. A blank value shows nothing. | blank |
 | `help_email` | The address for help requests. It is also shown to users on the Help page and the login page, and receives access-violation alerts. | blank |
 | `broadcast_emails` | Addresses that receive the academic calendar alerts. Enter one address per line. | none |
 
 Something printed or sent with a blank value leaves that part out. Set the institute name and place before you print any certificate.
+
+Set `credit_structure` before you add courses. Every course must have one number per part: a course saved under another structure must be given a number for each new part the next time it is saved, and a course file is refused if its `ltp` has the wrong number of parts (see [Bulk Create Courses](#9-bulk-create-courses)).
 
 A newly saved `help_email`, `terms_url` or `guide_url` appears on the Help and login pages the next time a user logs in.
 
@@ -238,8 +242,6 @@ An event with no dates, or marked **Not held**, does not happen: what the table 
 | Session closed | Set only by closing the session (below). |
 
 Any events you added under *Lists → CalendarEvents* appear below these as optional rows, with the same date-range rule.
-
-**Feedback scoring.** A feedback question's answer options are free text, but the instructor feedback score is computed only from the English Likert wording: "strongly agree", "agree", "neither agree nor disagree", "disagree" and "strongly disagree" (case and spacing do not matter). Answer options with other wording, or in another language, score 0.
 
 ### Closing a session
 
@@ -380,7 +382,7 @@ AcadStack answers with a count, for example: "Created 5 new users. Updated 0 use
 
 ## 9. Bulk Create Courses
 
-*University → Bulk Create Courses*
+*University → Bulk Create Courses* (also under *Courses*)
 
 Use this to create your catalogue of courses from a spreadsheet. For a single course, use **Courses → Create New Course**.
 
@@ -400,7 +402,7 @@ GEN100,Writing Skills,2-0-0-2-2,ALL,E
 |---|---|
 | `code` | The course code, in whatever format your university uses. Unique, up to 20 characters. |
 | `title` | The course title, up to 200 characters. |
-| `ltp` | The credit structure as five numbers joined by dashes: **L-T-P-S-C**. Lecture, tutorial and practical hours, then self-study hours, then credits. For example `3-0-2-6-4`. A number may have decimals, such as `1.5`. All five parts are required. |
+| `ltp` | The credits as numbers joined by dashes, one number for each part of the `credit_structure` setting (see [Settings](#4-settings)); the last number is the credits. With the default **L-T-P-S-C**: lecture, tutorial and practical hours, then self-study hours, then credits, for example `3-0-2-6-4`. A number may have decimals, such as `1.5`. Every part is required. |
 | `level` | Who may take the course: `UG`, `PG` or `ALL` (open to all levels). Capitals or lower case both work. |
 | `freq` | Optional. The semester frequency, one of the codes in *Lists → CourseFreqs*. Leave it blank (or omit the column) to leave it unset. |
 
@@ -413,7 +415,7 @@ AcadStack does not work out S or C for you; it stores what you give.
 
 ### What to know
 
-- **The whole file is accepted or refused.** If one row is wrong, no course is created, and the message names the first problem, such as "Course PHY104: ltp must be in the L-T-P-S-C format, e.g. 3-0-2-6-4." or "Course PHY103: level must be one of UG, PG, ALL."
+- **The whole file is accepted or refused.** If one row is wrong, no course is created, and the message names the first problem, such as "Course PHY104: ltp must be in the L-T-P-S-C format, one number per part." or "Course PHY103: level must be one of UG, PG, ALL."
 - **A course code that already exists refuses the file.** The message lists the codes. Remove those rows and upload again. To change an existing course, edit it under **Courses**.
 - **New courses are created as Approved.** A blank `freq` column leaves the frequency unset; a value not in *Lists → CourseFreqs* refuses the file.
 - The level also decides who may edit the course: a user with `courses.edit:pg` edits `PG` and `ALL` courses.
@@ -441,7 +443,7 @@ A workable order for a new university:
 
 1. First login and **Roles & Permissions**: add any roles of your own, with their roster permissions.
 2. **Lists**: departments, programs (with their level and printed name), course types, slots, and the other lists. Add `A` to course frequencies.
-3. **Settings**: institute name and place, web address, help email.
+3. **Settings**: institute name and place, web address, help email, and the credit structure if yours is not L-T-P-S-C.
 4. **Academic Events**: the current session, and the next one.
 5. **Grading Scheme**: check the grades, and adjust them. Then add the **Degree Requirements** of each program.
 6. **Course Slot Timings**: the times of every slot.

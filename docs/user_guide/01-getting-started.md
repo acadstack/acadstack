@@ -28,7 +28,7 @@ If your university has published terms of use, the login page says that signing 
 
 - Your first password comes from the academic office. Change it after your first sign-in.
 - Do not edit the address in the browser or tamper with requests while you use the application. The home page warns that doing so may lock your account.
-- A locked account shows the message "User is locked! Please contact admin." Contact the academic office or the help address on the **Help** page.
+- A locked account shows the message "Your account is locked. Please contact the administrator." Contact the academic office or the help address on the **Help** page.
 
 ## Changing your password
 
@@ -74,6 +74,8 @@ Menus are listed in alphabetical order, and the items inside a menu are grouped.
 ![A menu with groups separated by lines](../images/user_guide/menu-courses-faculty.png)
 
 **You only see what your role allows.** Each role has its own set of permissions, and a menu or item that you may not use is not shown. A colleague with a different role will see a different menu bar. If an item described in this guide is missing for you, your role does not include it. See [Roles and what they can see](05-reference.md#roles-and-what-they-can-see).
+
+**Messages.** After you save, submit or upload something, AcadStack answers in a box in the middle of the screen. A green box says what was done and closes by itself after a few seconds. A red box says what went wrong and what to do; it stays until you close it with its **×**. A yellow box is a notice.
 
 ## Your profile photo
 

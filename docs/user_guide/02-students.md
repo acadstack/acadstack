@@ -22,7 +22,7 @@ Read [chapter 1](01-getting-started.md) first if you have not signed in before.
 
 | Menu item | Use it to |
 |---|---|
-| *Student Record* | See your details, every course you have taken, grades, attendance, and your uploaded documents. Drop or withdraw from courses. |
+| *Student Record* | See your details, every course you have taken, grades, attendance, the documents kept for you and your fee payment records. Drop or withdraw from courses. |
 | *Courses → Courses Offered For Enrolment* | Find the courses offered in a session and request enrolment. |
 | *Courses → Slotwise Courses* | See the courses of a session grouped by timetable slot. |
 | *Courses → Courses Available For Offering* | Browse the course catalogue. |
@@ -34,17 +34,18 @@ Read [chapter 1](01-getting-started.md) first if you have not signed in before.
 
 ## Dates that decide what you can do
 
-Most actions work only inside a date window set by the academic office for each session. Open *University → Academic Events* and choose the session to see the dates.
+Most actions work only inside a date window set by the academic office for each session. Open *University → Academic Events*. It lists the academic sessions, newest first, with their dates and whether each is **Current**, **Upcoming**, **Past** or **Closed**. Press the name of a session to see its dates. **All sessions**, at the top of that page, takes you back to the list.
 
-![Academic Events for the current session](../images/user_guide/student-academic-events.png)
+![The dates of one session](../images/user_guide/student-academic-events.png)
 
 | Event on the screen | What it opens |
 |---|---|
 | Course pre-registration, Course add/drop | Enrolling in courses for credit, and dropping a course. |
 | Course withdrawal | Withdrawing from a course, and enrolling as an **Audit**. |
 | Midsem course feedback, Course feedback | Submitting the mid-semester and the end-semester feedback. |
+| Result declaration | A single date. From it you see your grades for the session and can download its grade sheet. |
 
-Outside a window, AcadStack refuses the action with a message such as "Course enrolment/add not open for 2026-I". Wait for the window, or contact the academic office.
+Outside a window, AcadStack refuses the action with a message such as "Course enrolment/add not open for 2026-I". Wait for the window, or contact the academic office. An event marked **Not held** does not happen in that session: for example, a session without **Course withdrawal** has no withdrawal window.
 
 ## Submitting your fee payment details
 
@@ -59,7 +60,7 @@ Your university may ask you to record your semester fee payment before you enrol
 
 ![Fees payment record, after saving](../images/user_guide/student-fees-saved.png)
 
-The record appears in the table below the form, with a thumbnail of the proof. The same proof also appears on the **Documents** tab of your Student Record.
+The record appears in the table below the form, with a thumbnail of the proof. The same records, and the same form, are also on the **Fees** tab of your Student Record.
 
 **What to know**
 
@@ -75,7 +76,6 @@ Open *Courses → Courses Offered For Enrolment*. Fill in any of the search fiel
 | Offering Department | The department that offers the course. |
 | Code, Title | Part of the course code or title. |
 | Acad session | The session. Tick **Other** to type a session that is not in the list. |
-| Credits (L-T-P-S-C) | The course's credit pattern, matched part by part from the left: `3-1-0` finds the courses with 3 lecture, 1 tutorial and 0 practical hours. Leave a part empty to match any value: `----4` finds every course of 4 credits. The label shows your university's credit structure, which may have other parts. |
 | Instructor | Part of an instructor's name. |
 | Status | **Enrolling** and **Running** offerings accept enrolment. |
 
@@ -104,16 +104,16 @@ Your enrolment is a **request**. It must be approved before you are enrolled (se
 
    ![Choosing the enrolment type](../images/user_guide/student-enrol-select.png)
 
-4. AcadStack shows "Enrollment requested successfully!".
+4. AcadStack names the courses requested, for example "Requested enrolment in CS201, MA102. The request now awaits approval of the course instructor and then of your advisor. Check its status in Student Record."
 
 ![The request was accepted](../images/user_guide/student-enrol-requested.png)
 
 **What to know**
 
 - Credit enrolments need the **Course pre-registration** or **Course add/drop** window to be open. **Audit** needs the **Course withdrawal** window.
-- You can request several courses at once. If one of them fails a check, nothing from that request is saved. Read the message, fix the cause, and try again.
+- You can request several courses at once. A course that is not offered for your programme and entry year is left out, and the message lists it under "Not requested:"; the other courses are still requested. If any other check fails (a closed window, a slot clash, the credit limit, a slot without timings), nothing from that request is saved. Read the message, fix the cause, and try again.
 - The total credits you can take in a session are limited (24 unless your university has changed it). Over the limit AcadStack says "Max. 24 credits allowed! Please remove course enrolments."
-- Two courses whose slots overlap in the week cannot both be taken. The message lists the clashing slots, days and times.
+- Two courses whose slots overlap in the week cannot both be taken. The message, "Course ... clashes with a course you have already requested or are enrolled in (...)", lists the clashing slots, days and times. Untick one of the clashing courses and try again.
 
 Messages you may meet when you request:
 
@@ -125,8 +125,8 @@ Messages you may meet when you request:
 | Slot timing not setup for slot: '...'. Please contact the administrator. | The academic office has not entered the timings of that slot. Tell them. |
 | Course ... is not offered for (your degree, year and department). Kindly check the Crediting Categorization of the ... | The course is not in the course list for your programme and entry year. Ask your advisor or the academic office. |
 | Course ... is not offered for ... You took it before (in ...). To take it again, entry year ... must be added ... | You are repeating the course, but this offering lists only other entry years. Ask the academic office or the course coordinator to add your entry year to the offering's crediting categorization, then request the course again. |
-| Enrollment already exists for one of the selected courses. | You already asked for it. |
-| Please select a course to enrol! | You pressed an action without ticking a course. |
+| You already have an enrolment or a pending request for one of the selected courses. ... | You already asked for it. Check its status in your Student Record. |
+| ... No enrolment request was made. | None of the courses you ticked is offered for your programme and entry year. The start of the message says why for each. |
 
 ## Following your enrolment
 
@@ -161,13 +161,13 @@ The home page reminds you to contact the course instructor directly for any chan
 
 ## Your Student Record
 
-*Student Record* has your details at the top (name, roll number, degree, department, year of entry, category, status) and two tabs.
+*Student Record* has your details at the top (name, roll number, degree, department, year of entry, category, status) and three tabs: **Academics**, **Documents** and **Fees**.
 
 **Academics** lists your courses grouped by kind of enrolment (Credit, Credit for Concent., Credit for Minor), then by session. A dark bar above each session shows the session's **SGPA**, **Credits registered**, **Earned Credits**, **Cumul. Earned Credits** and **CGPA**. For each course you see:
 
 | Column | Meaning |
 |---|---|
-| Course | Code, title and L-T-P-S-C pattern, with the offering's status. |
+| Course | Code, title and credit structure (for example L-T-P-S-C, the last number being the credits), with the offering's status. |
 | Enrol. | Credit, Audit and so on. |
 | Enrol. status | Where the enrolment stands (see [Following your enrolment](#following-your-enrolment)). |
 | Course cat. | The category of the course for your programme. |
@@ -176,9 +176,11 @@ The home page reminds you to contact the course instructor directly for any chan
 
 Once a session's results are declared, its bar has a **Grade sheet** button that downloads your grade card for that semester as a PDF (summer terms and other additional sessions have none: their results appear on the card of the semester each course belongs to). **Transcript**, above the sessions, downloads your transcript of all semesters, with the results declared so far. Until a session's results are declared the grades show as NA. If the bar says **Result withheld**, your grades for that session are not released yet; contact the academic section. If it says your result is shown once you submit the end-semester feedback, submit the feedback for all your courses under *Courses → Course Feedback*. If the feedback period is over, contact the academic section.
 
-**Documents** lists the files kept for you, such as the fee payment proofs you uploaded, with their description and update time.
+**Documents** lists the files that the academic office or your teachers have kept for you, with their description, who uploaded them and when. Open a file name to see the file. Only the person who uploaded a document can delete it. Your fee payment proofs are not here: they are on the **Fees** tab.
 
 ![The Documents tab](../images/user_guide/student-record-documents.png)
+
+**Fees** shows your fee payment records, with the form to add one, the same as *Fees → Fees Payment Record* (see [Submitting your fee payment details](#submitting-your-fee-payment-details)).
 
 Your details at the top are read-only. If something is wrong, ask the academic office to correct it.
 

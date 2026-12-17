@@ -22,6 +22,7 @@ Read [chapter 1](01-getting-started.md) first if you have not signed in before.
 | Menu item | Use it to |
 |---|---|
 | *My Work → Courses Offered*, *Courses Created*, *Action Pending* | Your own offerings, your own courses, and the things waiting for your approval. |
+| *My Work → My Advisees* | The students whose batch advisor you are. |
 | *Courses → Create New Course* | Write a new course and send it for approval. |
 | *Courses → Offer a Course For Enrolment* | Offer a course in a session. |
 | *Courses → Courses Offered For Enrolment*, *Slotwise Courses*, *Courses Available For Offering* | Look at what is offered and the course catalogue. |
@@ -41,32 +42,35 @@ A head of department sees the same screens with extra approval steps. Staff role
 - *My Work → Courses Offered*: the offerings that name you as an instructor. Each shows its credits, status, session, enrolment, slot and instructors. Open the title to see or change the offering. The links **Mid-sem feedback** and **End-sem feedback** open the feedback your students gave you (see [Feedback about your teaching](#feedback-about-your-teaching)).
 - *My Work → Courses Created*: the courses you wrote, with their approval status.
 - *My Work → Action Pending*: your approval inbox. See [Approving enrolments](#approving-enrolments). If you are a batch advisor it also holds your advisor tasks.
+- *My Work → My Advisees*: the students assigned to you as their batch advisor, by roll number, with their name, department, degree and entry year. The count is at the top right. Open a roll number to see the student's record. "No students are assigned to you." means the academic office has not made you anyone's advisor (see [chapter 4](04-academic-office-hod-dean.md#batch-advisors)).
+
+![My Advisees](../images/user_guide/faculty-my-advisees.png)
 
 ## Creating a course
 
-A course is the catalogue entry: code, title, hours, content and how it is taught and assessed. It exists once. You then **offer** it in each session.
+A course is the catalogue entry: code, title, credits, content and how it is taught and assessed. It exists once. You then **offer** it in each session.
 
 1. Open *Courses → Create New Course*.
-2. On the **Main** tab enter the **Code**, **Title** and **L-T-P** (lecture, tutorial and practical hours per week, for example `3-1-2`). AcadStack works out the "s-c" value (self-study hours and credits) next to it. Fill in the **Frequency**, **Level**, **Has Lab**, **Needs Visiting Fac.**, **Prereqs**, **Supersedes** and **Overlaps** where they apply.
+2. On the **Main** tab enter the **Code** and **Title**, and fill in the **Credits** boxes, one box per part of your university's credit structure. With the usual structure, **Credits (L-T-P-S-C)**, the boxes are lecture, tutorial and practical hours per week, self-study hours, and credits, for example `3`, `1`, `2`, `5`, `4`. The last box is always the credits. A box may hold a decimal, such as `1.5`. Fill in the **Frequency**, **Level**, **Has Lab**, **Needs Visiting Fac.**, **Prereqs**, **Supersedes** and **Overlaps** where they apply.
 3. Fill in *Learning and Evaluation*: **Planned learning experience (% hours)** and **Course Evaluation Plan (% weight)**.
 4. Fill in the other tabs: **Modules**, **Teaching/Learning Plan**, **TKP** and **TGAP**.
-5. Press **Save**, and confirm. The course is saved as a **Draft**. You can come back to it from *My Work → Courses Created*.
+5. Press **Save**, and confirm. AcadStack says "Course ... created as a draft. Complete its details and submit it for approval when ready." You can come back to it from *My Work → Courses Created*.
 
 ![The Main tab of a new course](../images/user_guide/faculty-course-main.png)
 
-A Draft may be incomplete. To send the course for approval it must be complete:
+A Draft may be incomplete, but every save needs the code, the title and a number in each **Credits** box, and percentages you have started to enter must add up to 100. To send the course for approval it must be complete:
 
 | Tab | Rule |
 |---|---|
-| Main | Code and title entered. The planned learning experience adds up to **100**. The evaluation weights add up to **100**. |
+| Main | Code, title and every **Credits** box entered. The planned learning experience adds up to **100**. The evaluation weights add up to **100**. |
 | Modules | At least one module, with all three of its fields filled in. |
 | Teaching/Learning Plan | At least one reference material and at least one teaching item, each with both fields filled in. |
 | TKP | At least two items ticked. |
 | TGAP | At least two items ticked. |
 
-When you are ready press **Action → Submit**. If something is missing the tabs that need work turn red and a message under the field says what to fix, for example "Sum of Planned learning experience should be 100." Nothing is changed while there are errors, and the status stays as it was.
+When you are ready press **Action → Submit**. If something is missing AcadStack says "The course was not saved. Please fix the fields marked in red and try again." The tabs that need work turn red, and a message under the field says what to fix, for example "Sum of Planned learning experience should be 100." Nothing is changed while there are errors, and the status stays as it was.
 
-![Red tabs show what must be completed](../images/user_guide/faculty-course-submit-errors.png)
+![A red tab shows what must be fixed](../images/user_guide/faculty-course-submit-errors.png)
 
 ### How a course is approved
 
@@ -76,20 +80,20 @@ When you are ready press **Action → Submit**. If something is missing the tabs
 | 2 | Head of department | **Forward** or **Return to Faculty** | Council Approval Pending, or HoD Rejected |
 | 3 | Dean | **Approve** or **Return to Dept.** | Approved, or Council Rejected |
 
-A course that is HoD Rejected or Council Rejected comes back to you to correct and submit again. Only an **Approved** course can be offered. The **Notes** tab holds comments that go with the course through these steps. **Print** gives a printable version of the course.
+A course that is HoD Rejected or Council Rejected comes back to you to correct and submit again. Only an **Approved** course can be offered, and only the dean's office can change it after that. The **Notes** tab holds comments that go with the course through these steps. The **Offerings** tab lists the sessions in which the course was offered, with the coordinator and class size. **Print** gives a printable version of the course.
 
 ## Offering a course
 
 1. Open *Courses → Offer a Course For Enrolment*.
 2. Press **Lookup** beside **Course** and type at least three characters of the title or code, then choose the course.
-3. Choose the **Offering Department**, the **Acad session**, the **Section** and the **Slot**.
+3. Choose the **Offering Department**, the **Academic Session**, the **Section** and the **Slot**.
 4. Under **Instructor** look up the instructors by name. Tick **Is Coord.** for the coordinator. Only the coordinator can upload grades and attendance. There must be at least one instructor.
 5. Under **Crediting Categorization** press **Add** for each programme the course counts for, and fill in the **Degree**, **Department**, **Category** and **For Entry Years** (for example `2019,2020`). Every field of a row is required. A student can enrol only if their degree, department and entry year match a row. Otherwise they see "Course ... is not offered for ...". Students repeating the course (for example after failing it) are of an earlier batch: add their entry year too, or they cannot enrol. A course counts under one category for a student: a row for their department wins over a row for `ALL` departments, so a course can be program core for one department and an open elective for all others. Two rows for the same degree and department may not share an entry year; such a save is refused.
 6. Press **Save** and confirm.
 
 ![Offering a course](../images/user_guide/faculty-offer-course.png)
 
-Use **Action** to move the offering along. What you see depends on your role:
+Use **Change Status** to move a saved offering along. What you see depends on your role:
 
 | Who | Actions | Status after |
 |---|---|---|
@@ -97,11 +101,23 @@ Use **Action** to move the offering along. What you see depends on your role:
 | Head of department | **Enrolling**, **Return to Faculty** | Enrolling, Declined |
 | Academic office | **Enrolling**, **Running**, **Return to Dept.**, **Cancel** | Enrolling, Running, Declined, Canceled |
 
-Students can request enrolment while the offering is **Enrolling** or **Running**. Once students are enrolled, the **Enrollments** tab lists them, and **Stats** shows the grade distribution and attendance trend when there is data.
+Students can request enrolment while the offering is **Enrolling** or **Running**. **Stats** shows the grade distribution and attendance trend when there is data.
+
+### The Enrollments tab
+
+The **Enrollments** tab of an offering lists its students: roll number, name, the enrolment type they asked for, the status, the session and the attendance. It opens with **Show only Enrolled** ticked; untick it to see requests that are pending or have ended. Once grades are uploaded, the offering's instructors (and the academic office) also see a **Grade** column.
+
+The **Action** menu on this tab has:
+
+- **Approve Add/Drop** and **Reject Add/Drop**, for the requests you tick (see [Approving enrolments](#approving-enrolments));
+- **Download Students List**, a CSV of the students;
+- **Download Grades**, for those who may upload grades: the grades file, with the grades uploaded so far.
+
+![The Enrollments tab of an offering](../images/user_guide/faculty-enrolments-tab.png)
 
 ### Evaluation components
 
-On the **Main** tab of an offering, the **Evaluation Components** box lists the parts of the assessment (for example Quiz 1, Mid-sem). Give each a **Code (CSV column)**, a **Name** and a **Weight %**, then press the save button. The codes become columns for scores in the grades file (see [Uploading grades](#uploading-grades)).
+On the **Main** tab of an offering, the **Evaluation Components** box lists the parts of the assessment (for example Quiz 1, Mid-sem). Press **Add** for each, give it a **Code (CSV column)**, a **Name** and a **Weight %**, then press **Save Components**. The codes become columns for scores in the grades file (see [Uploading grades](#uploading-grades)).
 
 ## Approving enrolments
 
@@ -119,7 +135,7 @@ Either of you can reject instead.
 2. Tick the requests you want to act on. The box in the table header ticks them all.
 3. Press **Action**, then **Approve Add/Drop** or **Reject Add/Drop**, and confirm.
 
-AcadStack shows "Updated enrollments!".
+AcadStack says how many requests it changed, for example "Approved 3 enrolment request(s)."
 
 ![Approving enrolment requests](../images/user_guide/faculty-approve-enrolment.png)
 
@@ -178,16 +194,23 @@ Only the coordinator of an offering can upload its grades, and only while grade 
 
 ![Grade upload when the window is closed](../images/user_guide/faculty-grades-upload.png)
 
-1. Open *Courses → Upload Grades* and choose the **academic session**.
+1. Open *Courses → Upload Grades* and choose the session under **For academic session**.
 2. In the box, type at least three characters of the course name or code and pick the offering.
 3. Press **Download Enrolled Students List**. You get a .csv file with a row for each enrolled student.
 4. Fill in the **GRADE** column for every student, using the grades of your university's grading scheme. Keep the other columns as they are.
-5. If you also want to upload scores, tick the evaluation components that you are including (see [Evaluation components](#evaluation-components)), download the list again so it has a column for each, and enter scores from 0 to 100 (or leave blank).
-6. Under **Submit Grades** choose the file and press the button.
+5. If you also want to upload scores, tick the evaluation components that you are including (see [Evaluation components](#evaluation-components)), download the list again so it has a column for each, and enter scores from 0 to 100. A blank cell keeps the score already saved.
+6. Choose the file. The right side of the page shows its rows, with invalid grades in red. Check them, then press **Submit Grades**.
+
+AcadStack answers "Grades processed successfully! Added/updated 25 records." The grades then show in the **Grade** column of the offering's [Enrollments tab](#the-enrollments-tab), and **Download Grades** on that tab gives them back as a file.
+
+To correct a grade, upload the corrected file again while grade submission is open. Only the grades that changed are updated. A file that changes nothing gets "No changes were made: the grades in the file are the same as the ones already saved."
+
+If your university has put up its own instructions for the session, they appear under **Additional Instructions Specific to This Session** at the bottom of the **GENERAL INSTRUCTIONS** box.
 
 **Rules the file must meet**
 
-- Use the downloaded file's header row. It starts with `FIRST_NAME,LAST_NAME,ROLL_NO,GRADE`. Otherwise AcadStack says "Invalid header row in CSV".
+- Use the downloaded file's header row. It starts with `FIRST_NAME,LAST_NAME,ROLL_NO,GRADE`. Otherwise AcadStack says "Invalid header row in CSV. The first four columns must be FIRST_NAME, LAST_NAME, ROLL_NO, GRADE ...".
+- Every row needs at least those four columns. A shorter row is reported by its row number.
 - Every enrolled student must be in the file, and no one who is not enrolled. Otherwise the message lists the missing or extra roll numbers.
 - Each grade must be allowed for that student's programme and the enrolment type. An audited course accepts fewer grades than a credit course. A bad grade is reported with the row and the list of allowed grades.
 - Scores must be numbers from 0 to 100 or blank, and a selected component must have a column.
