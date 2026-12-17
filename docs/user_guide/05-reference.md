@@ -19,13 +19,13 @@ The table shows the roles of a **new installation**. Your university can change 
 | Role | Who | Menus and notable items |
 |---|---|---|
 | Student (STU) | Students | *Student Record*; *Courses* (offered courses, slotwise, catalogue, course feedback); *Fees*; *University → Academic Events*; *Users → Profile Photo*; *PhD* for doctoral students. Everything is about their own records. |
-| Faculty (FAC) | Instructors | *Courses* (offer, create, upload grades, view and mark attendance); *My Work* (courses offered, courses created, action pending, which also holds the approvals of a batch advisor); *PhD* (doctoral committees and progress reports); some *Reports*; *Users → Find User, Find Students*. |
-| Head of Dept. (HOD) | Heads of department | Faculty items for the department's courses, with *Pending Tasks*: enrolments for advisor, courses to forward, offerings to move to Enrolling. |
+| Faculty (FAC) | Instructors | *Courses* (offer, create, upload grades, view and mark attendance); *My Work* (courses offered, courses created, action pending, which also holds the approvals of a batch advisor, and *My Advisees*); *PhD* (doctoral committees and progress reports); *Reports* on credits and enrolments; *Users → Find User, Find Students*. |
+| Head of Dept. (HOD) | Heads of department | Look-ups; *Courses* (offer, create, view attendance); *My Work → Pending Tasks* (enrolments for advisor, courses to forward, offerings to move to Enrolling) and *My Advisees*; *PhD*; *Reports* on credits and enrolments. |
 | Dean of Academics (DEA) | The dean | Everything the academic section has, except *Mark Attendance*, *New User*, *Add Users* and *Upload User Faces*. Approves courses and doctoral committees. |
-| Academic Section (ACA) | Academic office staff | All *Users* items, all *Courses* items including feedback forms and statistics, all *Reports*, and the *University* items for dates, slots and credits data. |
-| Research Section (RES) | Research office | Look-ups, *Courses* (view, create), *Reports*, *PhD*. |
-| Placement Cell (PLA) | Placement office | Look-ups, course lists, *Reports* on credits and enrolments. |
-| Guest (GUE) | Visitors | Look-ups, course lists, attendance view, some *Reports*. |
+| Academic Section (ACA) | Academic office staff | All *Users* items, all *Courses* items including feedback forms and statistics, *My Work* (approvals and *My Advisees*), *PhD*, all *Reports*, and the *University* items for dates, slots and credits data. |
+| Research Section (RES) | Research office | Look-ups, *Courses* (view, create, view attendance), *Reports* on credits and enrolments, *PhD*. |
+| Placement Cell (PLA) | Placement office | Look-ups, course lists, *Reports* on credits and enrolments, *PhD* (view). |
+| Guest (GUE) | Visitors | Look-ups, course lists, attendance view, some *Reports*, *PhD* (view). |
 | Superuser (SUP) | The administrator | Set-up items: *University → Lists, Settings, Roles & Permissions, Grading Scheme, Degree Requirements*, and *Users* and *Courses* items to load data. See [Setting up AcadStack for your university](../university_setup.md). |
 
 The administrator can see and change exactly what each role may do in *University → Roles & Permissions*.
@@ -68,18 +68,21 @@ All of these are set per session in *University → Academic Events*.
 | Course withdrawal | Students withdrawing from a course, and enrolling for audit. |
 | Midsem course feedback, Course feedback | Students submitting mid-semester and end-semester feedback. |
 | Grades submission | Faculty uploading grades. |
-| Show feedback (midsem), Show feedback (endsem) | Faculty seeing their feedback results. |
+| Show feedback (midsem), Show feedback (endsem) | Faculty seeing their feedback results (from the date). |
+| Result declaration | Students seeing their grades and grade sheets, and *Generate Students Credits Data* (from the date). |
+
+An event marked **Not held** for a session, or left without dates, keeps what it allows closed in that session. The exception is **Result declaration**: without it, students see their grades as soon as they are entered.
 
 ## Glossary
 
 | Term | Meaning |
 |---|---|
 | Academic session | A semester or term, for example `2026-I`. |
-| Course | A catalogue entry: code, title, L-T-P, content, evaluation plan. Offered many times. |
+| Course | A catalogue entry: code, title, credits, content, evaluation plan. Offered many times. |
 | Course offering | A course offered in one session, with a section, a slot, instructors and a crediting categorisation. |
 | Section | A group of students taking the same offering together. |
 | Slot | A named block of the weekly timetable. Two courses in clashing slots cannot both be taken. |
-| L-T-P, L-T-P-S-C | Lecture, tutorial and practical hours per week. With self-study hours and credits added for the longer form. |
+| Credit structure, L-T-P-S-C | The parts in which a course's credits are written, joined by dashes. The usual L-T-P-S-C is lecture, tutorial and practical hours per week, self-study hours, and credits, for example `3-1-2-5-4`. The last part is always the credits. Your university sets the parts (see [Settings](../university_setup.md#4-settings)). |
 | Crediting categorisation | The rule that says in which category an offering counts for a given programme, department and entry year. |
 | Enrolment type | **Credit**, **Audit**, **Credit for Minor** or **Credit for Concent.** |
 | Coordinator | The instructor of an offering who may upload its grades and attendance. |
@@ -98,7 +101,7 @@ All of these are set per session in *University → Academic Events*.
 |---|---|
 | A menu or item is missing | Your role does not include it. Ask the academic office. |
 | "You do not have required permissions to access." | The same, for a screen you opened directly. |
-| "User is locked! Please contact admin." | Your account is locked. Contact the academic office. |
+| "Your account is locked. Please contact the administrator." | Contact the academic office. |
 | "Invalid or expired reset key." | The key is older than 30 minutes, was mistyped, or you tried too often. Request a new one. |
 | "Semester registration fees payment details/proof are required..." | Save your fee payment details first (*Fees → Fees Payment Record*). |
 | "Course enrolment/add not open for ..." | The enrolment dates of the session have not started or have ended. See *University → Academic Events*. |
@@ -110,7 +113,6 @@ All of these are set per session in *University → Academic Events*.
 | "Insufficient privileges. Only the course coordinator can upload attendance." | Only an instructor marked **Is Coord.** on the offering can do that. |
 | "None of the enrolled students have their photos in the database!" | No enrolled student has a profile photo, so faces cannot be matched. |
 | "Photo not found!" | You have not uploaded a profile photo yet. Harmless. |
-| "Error when bulk enrolling students." | Someone matched is already enrolled in the offering. See [Bulk enrolling students in a course](04-academic-office-hod-dean.md#bulk-enrolling-students-in-a-course). |
 | "Cannot change others' enrolment. Your attempt to do so has been reported." | You tried to change another person's record. The attempt is reported to the administrators. Do not edit addresses or requests by hand. |
 | A grade or number looks wrong | Records confirmed by the academic section take precedence over what the screen shows. Ask the academic section. |
 
