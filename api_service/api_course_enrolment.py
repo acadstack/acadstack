@@ -702,6 +702,11 @@ async def enroll_in_courses():
         std_id = int(fd["user_id"])
         VAL.check_own_or_any("enrolments.enrol", "user_id", std_id, 
             "Student attempted to enrol someone else in a course.")
+        offered_types = {e["id"] for e in C.static_data_json()["EnrolTypes"] if e["id"]} \
+            - set(ST.get("hidden_enrol_types"))
+        if fd.get("enrol_type") not in offered_types:
+            return apiVC.error_json("That enrolment type is not offered. Reload the page "
+                                    "and choose one of the types shown.")
         if ST.get("fees_check_enabled"):
             __check_student_fees_status()
         NOT_REQUESTED = []

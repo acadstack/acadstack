@@ -75,7 +75,7 @@ Open *Courses → Courses Offered For Enrolment*. Fill in any of the search fiel
 | Offering Department | The department that offers the course. |
 | Code, Title | Part of the course code or title. |
 | Acad session | The session. Tick **Other** to type a session that is not in the list. |
-| L-T-P | Lecture-tutorial-practical pattern, for example `3-1-0`. |
+| Credits (L-T-P-S-C) | The course's credit pattern, matched part by part from the left: `3-1-0` finds the courses with 3 lecture, 1 tutorial and 0 practical hours. Leave a part empty to match any value: `----4` finds every course of 4 credits. The label shows your university's credit structure, which may have other parts. |
 | Instructor | Part of an instructor's name. |
 | Status | **Enrolling** and **Running** offerings accept enrolment. |
 
@@ -85,7 +85,7 @@ All the fields you fill are used together, so use fewer to see more. Each result
 
 ![Slotwise Courses](../images/user_guide/student-slotwise.png)
 
-*Courses → Courses Available For Offering* is the catalogue of courses. A course can be offered in a session only if it is in the catalogue.
+*Courses → Courses Available For Offering* is the catalogue of courses. A course can be offered in a session only if it is in the catalogue. Its search has the same **Credits** field.
 
 ![Searching the course catalogue](../images/user_guide/student-available-courses.png)
 
@@ -99,6 +99,8 @@ Your enrolment is a **request**. It must be approved before you are enrolled (se
    - **Credit**, the normal choice;
    - **Credit for Minor** or **Credit for Concent.**, for a course you take for a minor or a concentration (ask your advisor which one applies);
    - **Audit**, to attend without credit.
+
+   Your university may not offer all of these, and may call them by other names.
 
    ![Choosing the enrolment type](../images/user_guide/student-enrol-select.png)
 

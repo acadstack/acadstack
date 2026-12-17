@@ -143,8 +143,8 @@ async def course_find():
             query = query.where(DB.Course.status << status)
         if code:
             query = query.where(DB.Course.code.contains(code))
-        if ltp:
-            query = query.where(DB.Course.ltp.contains(ltp))
+        for cond in apiVC.credits_conditions(DB.Course.ltp, ltp or ""):
+            query = query.where(cond)
         if title:
             query = query.where(DB.Course.title.contains(title))
         if author_id:

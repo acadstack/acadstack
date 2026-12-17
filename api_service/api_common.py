@@ -189,6 +189,16 @@ def degree_level(code):
     return degree_attrs(code).get("level")
 
 
+def credits_conditions(ltp_field, pattern):
+    """Search conditions on a course's credits (one number per part of the
+    credit_structure setting, such as 3-1-0-5-3) by a pattern of the same
+    shape, matched part by part from the left: "3-1-0" finds 3-1-0-5-3, and an
+    empty part matches any value, so "----3" finds every course of 3 credits
+    under L-T-P-S-C."""
+    return [M.ORM.fn.split_part(ltp_field, "-", i + 1) == part.strip()
+            for i, part in enumerate(pattern.split("-")) if part.strip()]
+
+
 def _workflow_lists():
     """The lists of static_data.json, with the label_overrides setting applied."""
     sd = C.static_data_json()

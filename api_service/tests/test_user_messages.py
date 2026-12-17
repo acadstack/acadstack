@@ -62,3 +62,13 @@ async def test_drop_message_names_the_course(client, auth, db):
     await auth.login("stu")
     res = await client.post(f"/acadstack/drop_withdraw_course/{ce.id}/DROP")
     assert await res.get_json() == {"status": "OK", "body": "Course CS101 dropped."}
+
+
+async def test_my_photo_without_a_photo_is_not_an_error(client, auth, db):
+    stu = make_user("stu", role="STU")
+    await auth.login("stu")
+    res = await client.get("/acadstack/my_photo")
+    assert await res.get_json() == {"status": "OK", "body": ""}
+    M.KnownFace.create(user=stu, face_enc="[]", photo="abc.jpg")
+    res = await client.get("/acadstack/my_photo")
+    assert await res.get_json() == {"status": "OK", "body": "abc.jpg"}

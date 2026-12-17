@@ -258,8 +258,8 @@ async def get_my_photo():
         if cu.known_faces.exists():
             photo = cu.known_faces.order_by(-DB.KnownFace.ins_ts)[0].photo
             return apiVC.ok_json(photo)
-        else:
-            return apiVC.error_json("Photo not found!")
+        # No photo uploaded yet is normal, not an error: the page shows a placeholder.
+        return apiVC.ok_json("")
     except Exception as ex:
         msg = "Error when authenticating."
         logging.exception(msg)

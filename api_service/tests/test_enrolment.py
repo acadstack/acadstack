@@ -383,6 +383,17 @@ async def test_student_enrols_and_emails_go_out_after_commit(client, auth, setup
     assert emails == [ce.id]
 
 
+@pytest.mark.parametrize("enrol_type", ["CM", "ZZ"])
+async def test_hidden_or_unknown_enrolment_type_is_refused(client, auth, setup, no_fees_check, emails, enrol_type):
+    settings.save("hidden_enrol_types", ["CM"])
+    co = enrollable("CS301", "A")
+    await auth.login("stu")
+    body = await enroll(client, setup["stu"], [co], enrol_type)
+    assert body["status"] == "ERROR" and "not offered" in body["body"]
+    assert enrolments_in(co) == 0
+    assert (await enroll(client, setup["stu"], [co], "CC"))["status"] == "OK"
+
+
 async def test_c5_slot_clash_rolls_back_the_whole_request(client, auth, setup, no_fees_check, emails):
     co1 = enrollable("CS301", "A", start=9, end=11)
     co2 = enrollable("CS302", "B", start=10, end=12)
