@@ -46,7 +46,7 @@ def _ltpsc_valid(ltpsc):
     setting, such as 3-0-2-6-4 for L-T-P-S-C."""
     parts = (ltpsc or "").split("-")
     return len(parts) == len(ST.get("credit_structure").split("-")) and \
-        all(re.fullmatch(r"[0-9]+(\.[0-9]+)?", x) for x in parts)
+        all(re.fullmatch(apiVC.CREDIT_PART, x) for x in parts)
 
 
 def _ltpsc_format():

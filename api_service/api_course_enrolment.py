@@ -702,11 +702,7 @@ async def enroll_in_courses():
         std_id = int(fd["user_id"])
         VAL.check_own_or_any("enrolments.enrol", "user_id", std_id, 
             "Student attempted to enrol someone else in a course.")
-        offered_types = {e["id"] for e in C.static_data_json()["EnrolTypes"] if e["id"]} \
-            - set(ST.get("hidden_enrol_types"))
-        if fd.get("enrol_type") not in offered_types:
-            return apiVC.error_json("That enrolment type is not offered. Reload the page "
-                                    "and choose one of the types shown.")
+        apiVC.check_enrol_type_offered(fd.get("enrol_type"))
         if ST.get("fees_check_enabled"):
             __check_student_fees_status()
         NOT_REQUESTED = []
@@ -885,6 +881,9 @@ async def course_enrollment_save():
                     allowed = COE_STUDENT_FIELDS
                 else:
                     allowed = COE_EDIT_FIELDS
+                    # A type hidden after the enrolment was made may stay; a change must be offered.
+                    if "enrol_type" in fd and fd["enrol_type"] != coe.enrol_type:
+                        apiVC.check_enrol_type_offered(fd["enrol_type"])
                 C.update_model_skip_unknown(coe, {k: v for k, v in fd.items() if k in allowed})
                 if coe.grade != old_grade or coe.enrol_type != old_data["enrol_type"]:
                     check_enrolment_grade(coe)
@@ -898,6 +897,7 @@ async def course_enrollment_save():
                 if not P.current_actor().has("enrolments.edit:any"):
                     return apiVC.error_json("User not allowed to create enrollment!")
                 allowed = COE_EDIT_FIELDS + ["course_offering", "student"]
+                apiVC.check_enrol_type_offered(fd.get("enrol_type"))
                 C.update_model_skip_unknown(coe, {k: v for k, v in fd.items() if k in allowed})
                 check_enrolment_grade(coe)
                 apiVC.save_entity(coe)

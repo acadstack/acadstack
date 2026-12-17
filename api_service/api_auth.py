@@ -261,7 +261,7 @@ async def get_my_photo():
         # No photo uploaded yet is normal, not an error: the page shows a placeholder.
         return apiVC.ok_json("")
     except Exception as ex:
-        msg = "Error when authenticating."
+        msg = "Error when fetching your photo."
         logging.exception(msg)
         return apiVC.error_json(msg)
 

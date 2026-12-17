@@ -288,8 +288,8 @@ export default {
       this.results = { courses: [], has_next: false };
       this.course = { pg_no: 1 };
       this.markedItems = [];
-      sessionStorage.myCoffS = undefined;
-      sessionStorage.coCourse = undefined;
+      sessionStorage.removeItem("myCoffS");
+      sessionStorage.removeItem("coCourse");
     },
     enrollCourse(req_data) {
       let vm = this;

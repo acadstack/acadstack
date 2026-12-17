@@ -190,8 +190,8 @@ export default {
     reset() {
       this.results = { courses: [], has_next: false };
       this.course = { pg_no: 1 };
-      sessionStorage.myCourS = undefined;
-      sessionStorage.couCourse = undefined;
+      sessionStorage.removeItem("myCourS");
+      sessionStorage.removeItem("couCourse");
     },
     onAction(act) {
       let vm = this;

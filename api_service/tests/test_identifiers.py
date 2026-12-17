@@ -159,3 +159,20 @@ async def test_course_and_offering_search_match_credits_part_by_part(client, aut
     assert sorted(r["code"] for r in body["body"]["courses"]) == found, body
     body = await _post(client, "co_find", {"ltp": pattern})
     assert sorted(r["course"]["code"] for r in body["body"]["courses"]) == found, body
+
+
+@pytest.mark.parametrize("pattern,found", [
+    ("----4", ["AB4", "AB5"]), ("----4.5", ["AB6"]), ("3-0-2-6-4", ["AB4"]),
+    ("03", ["AB4", "AB6"]), ("x", []),
+])
+async def test_credits_search_compares_numbers_and_reads_credits_from_the_last_part(client, auth, pattern, found):
+    aca = make_user("aca", role="ACA")
+    # AB5 and AB6 were saved under an older L-T-P-C structure.
+    for code, ltp in (("AB4", "3-0-2-6-4.0"), ("AB5", "2-0-2-4"), ("AB6", "3-0-2-4.5")):
+        co = make_offering(code, ltp=ltp, instructor=aca)
+        M.Course.update(author=aca).where(M.Course.id == co.course_id).execute()
+    await auth.login("aca")
+    body = await _post(client, "cour_find", {"ltp": pattern})
+    assert sorted(r["code"] for r in body["body"]["courses"]) == found, body
+    body = await _post(client, "co_find", {"ltp": pattern})
+    assert sorted(r["course"]["code"] for r in body["body"]["courses"]) == found, body
