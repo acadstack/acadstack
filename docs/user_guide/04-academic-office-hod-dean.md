@@ -33,10 +33,16 @@ Open *My Work* to see what is waiting for you.
 
 ### Finding users and students
 
-- *Users → Find User* searches by **Role**, **Department** and name. Open a result to see the record.
-- *Users → Find Students* searches students by roll number, name and degree. Open a student's record to see their academics, documents and fees as the student sees them (see [chapter 2](02-students.md#your-student-record)).
+- *Users → Find User* searches by **Role**, **Department** and name. Open a result to see the record. A student's record shows their **Advisor**, and a faculty member's shows how many students they are the **Advisor Of**.
+- *Users → Find Students* searches students by roll number, name and degree. Open a student's record to see the **Academics**, **Documents** and **Fees** tabs, as the student sees them (see [chapter 2](02-students.md#your-student-record)).
 
 ![Find User](../images/user_guide/staff-find-user.png)
+
+### A student's documents and fees
+
+On the **Documents** tab of a student's record, staff can keep files for the student, such as a certificate or a letter. Enter a **Document description**, choose the file and press **Upload**. The student, the academic section, the dean, heads of department and faculty can all see the student's documents. Only the person who uploaded a document can delete it; for anyone else its **Delete** button is greyed out. To replace a document, the uploader deletes the old one and uploads the new one.
+
+The **Fees** tab shows the fee payment records the student has submitted, with the scanned proof. Only the student adds records. The academic section and the dean can delete a record; for other staff **Delete** is greyed out.
 
 ### Creating or changing one user
 
@@ -184,7 +190,7 @@ All reports are under *Reports*. You see the ones your role may use. Most have a
 | *Bulk Download Grade Sheet* | Degree, department, entry year, enrolment type, session | The semester grade cards of a whole batch, as a ZIP file. The session must be a regular one. The sheets are made in the background: the page shows the progress by itself, then how many sheets are ready, the students left out (no results, or results withheld) and a **Download** button. The result stays available for an hour, also after you leave the page and come back. |
 | *Transcript* | A roll number and an enrolment type | One student's transcript of all semesters, as a PDF. |
 | *Generate Degree Certificate* | A roll number, name in a second language, thesis title (PhD only), document serial number, convocation date | A degree certificate. |
-| *Generate Course Enrolments* | Department, entry year, session | Every enrolment of the batch, as a CSV, by course and then roll number. Leave department and entry year empty for every registered student of the session, for example for exam seating. For one course, use **Download Enrolled Students List** on its offering. |
+| *Generate Course Enrolments* | Department, entry year, session | Every enrolment of the batch, as a CSV, by course and then roll number. Leave department and entry year empty for every registered student of the session, for example for exam seating. For one course, use **Action → Download Students List** on the offering's [Enrollments tab](03-faculty-and-advisors.md#the-enrollments-tab). |
 | *Student Strength Degree/Course wise* | A course code and a session | How many students each course has, by programme. |
 | *Fees Payment Report* | Degree, department, entry year | The fee payment records that students of the batch have submitted. |
 
@@ -208,7 +214,10 @@ All reports are under *Reports*. You see the ones your role may use. Most have a
 
 The **University** menu holds the dates and timetable that many other screens depend on. Everyone can see *Academic Events*. Changing things needs the right permission.
 
-- *University → Academic Events*: the dates of each session. They decide when students can enrol, drop, withdraw and give feedback, and when faculty can upload grades. Setting them is described in [Academic Events](../university_setup.md#5-academic-events). When something is "not open", this is the first place to check.
+- *University → Academic Events*: the list of academic sessions, with each session's status (Upcoming, Current, Past or Closed). Press a session's name to see its dates. They decide when students can enrol, drop, withdraw and give feedback, when faculty can upload grades, and when results are declared. An event marked **Not held** does not happen in that session. Creating a session, setting its dates and closing it are described in [Academic Events](../university_setup.md#5-academic-events). When something is "not open", this is the first place to check.
+
+    ![The list of academic sessions](../images/user_guide/staff-academic-sessions.png)
+
 - *University → Course Slot Timings*: the weekly times of each slot. A course in a slot without timings cannot be enrolled in. See [Course Slot Timings](../university_setup.md#7-course-slot-timings).
 - *University → Generate Students Credits Data*: calculates and stores the credits of every student enrolled in a session. Choose the **session** and press the magnifier. The work runs in the background, so press **Check Status** to see how it is going. It can run only from the session's **Result declaration** date. Run it again after any grade change.
 
