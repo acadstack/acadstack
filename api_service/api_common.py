@@ -24,6 +24,7 @@ from quart import current_app as APP
 from quart import (has_request_context, jsonify, request, session)
 from quart.blueprints import Blueprint
 from datetime import datetime as DT
+from decimal import Decimal
 from playhouse.shortcuts import model_to_dict
 
 # logger = logging.getLogger('peewee')
@@ -189,6 +190,50 @@ def degree_level(code):
     return degree_attrs(code).get("level")
 
 
+# One part of a course's credits, such as 3 or 4.5.
+CREDIT_PART = r"[0-9]+(\.[0-9]+)?"
+
+
+def credits_conditions(ltp_field, pattern):
+    """Search conditions on a course's credits (one number per part of the
+    credit_structure setting, such as 3-1-0-5-3) by a pattern of the same
+    shape, matched part by part from the left: "3-1-0" finds 3-1-0-5-3, and an
+    empty part matches any value, so "----3" finds every course of 3 credits
+    under L-T-P-S-C. Parts are compared as numbers, so 4 finds 4.0. A pattern
+    with every part has its last part matched against the course's last part,
+    which the rest of the app reads as its credits, so "----3" also finds a
+    course saved as 3-0-0-3 under an older structure."""
+    parts = [p.strip() for p in pattern.split("-")]
+    full = len(parts) == len(ST.get("credit_structure").split("-"))
+    conds = []
+    for i, part in enumerate(parts):
+        if not part:
+            continue
+        stored = M.ORM.fn.split_part(ltp_field, "-", -1 if full and i == len(parts) - 1 else i + 1)
+        if re.fullmatch(CREDIT_PART, part):
+            # A stored part that is not a number matches nothing, rather than failing the cast.
+            stored = M.ORM.Case(None, [(stored.regexp(f"^{CREDIT_PART}$"), stored.cast("numeric"))])
+            conds.append(stored == Decimal(part))
+        else:
+            conds.append(stored == part)
+    return conds
+
+
+def offered_enrol_types(sd=None):
+    """The EnrolTypes of static data sd (default: _workflow_lists()) that the
+    university offers: all but those of the hidden_enrol_types setting."""
+    hidden = ST.get("hidden_enrol_types")
+    return [e for e in (sd or _workflow_lists())["EnrolTypes"] if e["id"] not in hidden]
+
+
+def check_enrol_type_offered(enrol_type):
+    """Raises AcadStackException unless enrol_type is one of the offered types."""
+    if not isinstance(enrol_type, str) or \
+            enrol_type not in {e["id"] for e in offered_enrol_types() if e["id"]}:
+        raise C.AcadStackException("That enrolment type is not offered. Reload the page "
+                                   "and choose one of the types shown.")
+
+
 def _workflow_lists():
     """The lists of static_data.json, with the label_overrides setting applied."""
     sd = C.static_data_json()
@@ -201,8 +246,7 @@ def _workflow_lists():
 def static_data_dict():
     acs = __acad_sessions_nearby()
     sd = _workflow_lists()
-    hidden = ST.get("hidden_enrol_types")
-    sd["EnrolTypes"] = [e for e in sd["EnrolTypes"] if e["id"] not in hidden]
+    sd["EnrolTypes"] = offered_enrol_types(sd)
     sd["AcademicSessions"] = acs
     sd["CreditStructure"] = ST.get("credit_structure").split("-")
     sd["CalendarDateOrder"] = CALENDAR_DATE_ORDER

@@ -85,7 +85,7 @@ All the fields you fill are used together, so use fewer to see more. Each result
 
 ![Slotwise Courses](../images/user_guide/student-slotwise.png)
 
-*Courses → Courses Available For Offering* is the catalogue of courses. A course can be offered in a session only if it is in the catalogue.
+*Courses → Courses Available For Offering* is the catalogue of courses. A course can be offered in a session only if it is in the catalogue. Its search has the same **Credits** field.
 
 ![Searching the course catalogue](../images/user_guide/student-available-courses.png)
 
@@ -99,6 +99,8 @@ Your enrolment is a **request**. It must be approved before you are enrolled (se
    - **Credit**, the normal choice;
    - **Credit for Minor** or **Credit for Concent.**, for a course you take for a minor or a concentration (ask your advisor which one applies);
    - **Audit**, to attend without credit.
+
+   Your university may not offer all of these, and may call them by other names.
 
    ![Choosing the enrolment type](../images/user_guide/student-enrol-select.png)
 

@@ -250,6 +250,35 @@ async def test_student_cannot_update_others_enrolment(client, auth, setup):
     assert status_of(setup["ce"]) == "IPEN"
 
 
+@pytest.mark.parametrize("enrol_type", ["CM", "ZZ"])
+async def test_staff_cannot_give_an_enrolment_a_type_not_offered(client, auth, setup, enrol_type):
+    settings.save("hidden_enrol_types", ["CM"])
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    old_type = M.CourseEnrollment.get_by_id(setup["ce"].id).enrol_type
+    body = await coe_save(client, {"id": setup["ce"].id, "enrol_type": enrol_type,
+                                   "enrol_status": "IPEN"})
+    assert body["status"] == "ERROR" and "not offered" in body["body"]
+    assert M.CourseEnrollment.get_by_id(setup["ce"].id).enrol_type == old_type
+    co = make_offering("CS200", acad_session=SESSION)
+    body = await coe_save(client, {"course_offering": co.id, "student": setup["stu"].id,
+                                   "enrol_type": enrol_type, "enrol_status": "ENRO"})
+    assert body["status"] == "ERROR" and "not offered" in body["body"]
+    assert not M.CourseEnrollment.select().where(
+        M.CourseEnrollment.course_offering == co.id).exists()
+
+
+async def test_enrolment_keeps_a_type_hidden_after_it_was_made(client, auth, setup):
+    ce = setup["ce"]
+    M.CourseEnrollment.update(enrol_type="CM").where(M.CourseEnrollment.id == ce.id).execute()
+    settings.save("hidden_enrol_types", ["CM"])
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    body = await coe_save(client, {"id": ce.id, "enrol_type": "CM", "enrol_status": "ENRO"})
+    assert body["status"] == "OK", body
+    assert status_of(ce) == "ENRO"
+
+
 async def test_update_rejects_unknown_status(client, auth, setup):
     make_user("aca", role="ACA")
     await auth.login("aca")
@@ -381,6 +410,24 @@ async def test_student_enrols_and_emails_go_out_after_commit(client, auth, setup
     ce = M.CourseEnrollment.get(M.CourseEnrollment.course_offering == co.id)
     assert (ce.enrol_status, ce.enrol_type) == ("IPEN", "C")
     assert emails == [ce.id]
+
+
+@pytest.mark.parametrize("enrol_type", ["CM", "ZZ"])
+async def test_hidden_or_unknown_enrolment_type_is_refused(client, auth, setup, no_fees_check, emails, enrol_type):
+    settings.save("hidden_enrol_types", ["CM"])
+    co = enrollable("CS301", "A")
+    await auth.login("stu")
+    body = await enroll(client, setup["stu"], [co], enrol_type)
+    assert body["status"] == "ERROR" and "not offered" in body["body"]
+    assert enrolments_in(co) == 0
+    assert (await enroll(client, setup["stu"], [co], "CC"))["status"] == "OK"
+
+
+async def test_malformed_enrolment_type_is_refused_as_not_offered(client, auth, setup, no_fees_check, emails):
+    co = enrollable("CS301", "A")
+    await auth.login("stu")
+    body = await enroll(client, setup["stu"], [co], ["CC"])
+    assert body["status"] == "ERROR" and "not offered" in body["body"]
 
 
 async def test_c5_slot_clash_rolls_back_the_whole_request(client, auth, setup, no_fees_check, emails):

@@ -22,9 +22,10 @@ Component for searching the existing courses.
         </div>
         <div class="col-md-2">
           <div>
-            <label for="crs_ltp">L-T-P</label>
+            <label for="crs_ltp">Credits ({{ (SD.CreditStructure || []).join("-") }})</label>
             <div class="input-group">
-              <input type="text" class="form-control" id="cr_ltp" v-model.trim="ltpsc.ltp"/>
+              <input type="text" class="form-control" id="crs_ltp" v-model.trim="course.ltp"
+                title="Parts from the left, e.g. 3-1-0; leave a part empty to match any value" />
             </div>
           </div>
         </div>
@@ -94,10 +95,6 @@ export default {
   data: function() {
     return {
       course: { pg_no: 1 },
-      ltpsc:{
-        ltp:"",
-        sc:""
-      },
       results: { courses: [], has_next: false },
       markedItems: [],
     };
@@ -193,8 +190,8 @@ export default {
     reset() {
       this.results = { courses: [], has_next: false };
       this.course = { pg_no: 1 };
-      sessionStorage.myCourS = undefined;
-      sessionStorage.couCourse = undefined;
+      sessionStorage.removeItem("myCourS");
+      sessionStorage.removeItem("couCourse");
     },
     onAction(act) {
       let vm = this;

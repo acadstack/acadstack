@@ -364,8 +364,8 @@ async def course_offering_find():
             query = query.where(DB.CourseOffering.status == status)
         if code:
             query = query.where(DB.CourseOffering.course.code.contains(code))
-        if ltp:
-            query = query.where(DB.CourseOffering.course.ltp == ltp)
+        for cond in apiVC.credits_conditions(DB.Course.ltp, ltp or ""):
+            query = query.where(cond)
         if title:
             query = query.where(DB.CourseOffering.course.title.contains(title))
         if instructor:

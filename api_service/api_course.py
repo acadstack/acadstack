@@ -46,7 +46,7 @@ def _ltpsc_valid(ltpsc):
     setting, such as 3-0-2-6-4 for L-T-P-S-C."""
     parts = (ltpsc or "").split("-")
     return len(parts) == len(ST.get("credit_structure").split("-")) and \
-        all(re.fullmatch(r"[0-9]+(\.[0-9]+)?", x) for x in parts)
+        all(re.fullmatch(apiVC.CREDIT_PART, x) for x in parts)
 
 
 def _ltpsc_format():
@@ -143,8 +143,8 @@ async def course_find():
             query = query.where(DB.Course.status << status)
         if code:
             query = query.where(DB.Course.code.contains(code))
-        if ltp:
-            query = query.where(DB.Course.ltp.contains(ltp))
+        for cond in apiVC.credits_conditions(DB.Course.ltp, ltp or ""):
+            query = query.where(cond)
         if title:
             query = query.where(DB.Course.title.contains(title))
         if author_id:

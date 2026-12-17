@@ -50,7 +50,8 @@
     </div>
     <p class="small text-muted">
       Only the uploader can delete a document. Delete the old one to upload a new version.
-      Fee payment proofs are shown on the Registration Fees screen.
+      Fee payment proofs are shown on the Fees tab of the Student Record and on the
+      Fees Payment Record screen.
     </p>
   </div>
 </template>

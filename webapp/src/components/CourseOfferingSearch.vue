@@ -41,9 +41,10 @@ Component for searching offered courses.
         </div>
         <div class="col-md-2">
           <div>
-            <label for="crs_ltp">L-T-P</label>
+            <label for="crs_ltp">Credits ({{ (SD.CreditStructure || []).join("-") }})</label>
             <div class="input-group">
-              <input type="text" class="form-control" id="cr_ltp" v-model.trim="ltpsc.ltp"/>
+              <input type="text" class="form-control" id="crs_ltp" v-model.trim="course.ltp"
+                title="Parts from the left, e.g. 3-1-0; leave a part empty to match any value" />
             </div>
           </div>
         </div>
@@ -163,20 +164,11 @@ export default {
   },
   data: function() {
     return {
-      ltpsc:{
-        ltp:"",
-        sc:""
-      },
       course: { pg_no: 1 },
       results: { courses: [], has_next: false },
       markedItems: [],
       user:{},
-      passed_courses: {codes:[]},
-      /** Enrolment types a student may enrol in. */
-      enrolActions: [{label: "Credit", id: "C"}, 
-          {label: "Credit for Minor", id: "CM"},
-          {label: "Credit for Concent.", id: "CC"}, 
-          {label: "Audit", id: "A"}]
+      passed_courses: {codes:[]}
     };
   },
   computed: {
@@ -185,6 +177,13 @@ export default {
     },
     actions() {
       return this.hasPermission('enrolments.enrol:own') ? this.enrolActions : undefined;
+    },
+    /** Enrolment types a student may enrol in: those configured, less hidden ones.
+     * Audit (A) goes last, so that the first choice is a credit enrolment. */
+    enrolActions() {
+      return (this.SD.EnrolTypes || []).filter(e => e.id)
+        .sort((a, b) => (a.id == "A") - (b.id == "A"))
+        .map(e => ({label: e.value, id: e.id}));
     },
     isCOSearch() {
       return this.$route.name=='co.find';
@@ -289,8 +288,8 @@ export default {
       this.results = { courses: [], has_next: false };
       this.course = { pg_no: 1 };
       this.markedItems = [];
-      sessionStorage.myCoffS = undefined;
-      sessionStorage.coCourse = undefined;
+      sessionStorage.removeItem("myCoffS");
+      sessionStorage.removeItem("coCourse");
     },
     enrollCourse(req_data) {
       let vm = this;

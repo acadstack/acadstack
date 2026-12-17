@@ -143,3 +143,36 @@ def test_frozen_credits_are_the_last_ltp_part(db):
     ce = enrol(stu, make_offering(code="CS901", ltp="3-0-2-4.5", acad_session="2026-I"))
     C.db.execute_sql(C.sql_by_id("freeze_session_credits"), ["2026-I"])
     assert float(M.CourseEnrollment.get_by_id(ce.id).credits) == 4.5
+
+
+@pytest.mark.parametrize("pattern,found", [
+    ("3-1-0", ["AB1"]), ("3-1-0-5-3", ["AB1"]), ("3", ["AB1"]),
+    ("----3", ["AB1", "AB2"]), ("-0", ["AB2", "AB3"]), ("3-1-0-5-30", []),
+])
+async def test_course_and_offering_search_match_credits_part_by_part(client, auth, pattern, found):
+    aca = make_user("aca", role="ACA")
+    for code, ltp in (("AB1", "3-1-0-5-3"), ("AB2", "2-0-2-5-3"), ("AB3", "30-0-0-0-4")):
+        co = make_offering(code, ltp=ltp, instructor=aca)
+        M.Course.update(author=aca).where(M.Course.id == co.course_id).execute()
+    await auth.login("aca")
+    body = await _post(client, "cour_find", {"ltp": pattern})
+    assert sorted(r["code"] for r in body["body"]["courses"]) == found, body
+    body = await _post(client, "co_find", {"ltp": pattern})
+    assert sorted(r["course"]["code"] for r in body["body"]["courses"]) == found, body
+
+
+@pytest.mark.parametrize("pattern,found", [
+    ("----4", ["AB4", "AB5"]), ("----4.5", ["AB6"]), ("3-0-2-6-4", ["AB4"]),
+    ("03", ["AB4", "AB6"]), ("x", []),
+])
+async def test_credits_search_compares_numbers_and_reads_credits_from_the_last_part(client, auth, pattern, found):
+    aca = make_user("aca", role="ACA")
+    # AB5 and AB6 were saved under an older L-T-P-C structure.
+    for code, ltp in (("AB4", "3-0-2-6-4.0"), ("AB5", "2-0-2-4"), ("AB6", "3-0-2-4.5")):
+        co = make_offering(code, ltp=ltp, instructor=aca)
+        M.Course.update(author=aca).where(M.Course.id == co.course_id).execute()
+    await auth.login("aca")
+    body = await _post(client, "cour_find", {"ltp": pattern})
+    assert sorted(r["code"] for r in body["body"]["courses"]) == found, body
+    body = await _post(client, "co_find", {"ltp": pattern})
+    assert sorted(r["course"]["code"] for r in body["body"]["courses"]) == found, body
