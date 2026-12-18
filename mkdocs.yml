@@ -69,6 +69,7 @@ exclude_docs: |
   common-preamble.md
   configurability-plan.md
   configurability-preamble.md
+  gpa-engine-spec.md
   out-of-scope-findings.md
   past-sessions-report.md
   rework-priorities.md
