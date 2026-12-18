@@ -12,7 +12,8 @@ instance may not match the current schema. This script:
 4. adds the baseline's seed rows (roles, role grants, lists) that the old
    data lacks. Old rows win where both have one. Permissions come only from
    the baseline, because the code defines them;
-5. converts settings whose stored shape has changed (``convert_grading_schemes``).
+5. converts settings whose stored shape has changed (``convert_grading_schemes``:
+   grade categories, and the policy settings of each grading scheme).
 
 Steps 2 to 5 run in one transaction. If any of them fails, the database is
 left holding the dump just as it was loaded, in ``public``.
@@ -23,8 +24,8 @@ new NOT NULL column has no default. It also stops if a grade of the
 grading_schemes setting has old flags that no grade category matches, since
 converting it would change how the grade counts in the GPAs. Handle a new
 column in ``FILL`` (and, if its values come from a dropped column, name that
-column in ``CARRIED``), and anything bigger with code here. A type change or a new constraint that the
-old data breaks makes the copy fail as well.
+column in ``CARRIED``), and anything bigger with code here. A type change or
+a new constraint that the old data breaks makes the copy fail as well.
 
 Only the database is restored. Uploaded files live on disk, not in the dump.
 ``psql`` must be installed where the script runs, and the database must
@@ -35,6 +36,7 @@ From ``api_service/``:
 """
 
 import argparse
+import copy
 import json
 import os
 import subprocess
@@ -42,6 +44,7 @@ from graphlib import TopologicalSorter
 
 import migrate
 import models as M
+import settings
 
 # Values for new columns that the old data lacks, as SQL expressions over the
 # legacy row: {table: {column: expression}}, e.g.
@@ -205,32 +208,41 @@ def _old_grade_to_category(grade: dict) -> dict | None:
             "allowed_for_audit": grade["allowed_for_audit"]}
 
 
+def _convert_scheme(scheme: dict, problems: list[str]) -> dict:
+    """A grading scheme as an older version stored it, in the current shape:
+    its grades get a category if they have the old flags, and the scheme gets
+    the default value of each policy setting it lacks. A grade whose flags
+    match no category is added to problems and left as None."""
+    grades = []
+    for g in scheme["grades"]:
+        if _OLD_GRADE_FLAGS <= g.keys():
+            converted = _old_grade_to_category(g)
+            if converted is None:
+                flags = ", ".join(f"{f}={g[f]}" for f in sorted(_OLD_GRADE_FLAGS))
+                problems.append(f"{scheme['name']}, grade {g['grade']}: points={g['points']}, {flags}")
+            g = converted
+        grades.append(g)
+    return {**{k: copy.deepcopy(v) for k, v in settings.DEFAULT_POLICY.items()}, **scheme,
+            "grades": grades}
+
+
 def convert_grading_schemes():
-    """Gives the grades of a restored grading_schemes setting their category,
-    if they still have the old flags; otherwise the setting would fail its
-    check and the default schemes would be used instead. Raises RuntimeError,
-    changing nothing, if a grade's flags match no category."""
+    """Brings a restored grading_schemes setting into the current shape
+    (_convert_scheme); otherwise it would fail its check and the default
+    schemes would be used instead. Raises RuntimeError, changing nothing, if
+    a grade's flags match no category."""
     row = M.Setting.get_or_none(M.Setting.key == "grading_schemes")
-    if row is None or not any(_OLD_GRADE_FLAGS <= g.keys() for s in row.value for g in s["grades"]):
+    if row is None:
         return
-    schemes, problems = [], []
-    for scheme in row.value:
-        grades = []
-        for g in scheme["grades"]:
-            if _OLD_GRADE_FLAGS <= g.keys():
-                converted = _old_grade_to_category(g)
-                if converted is None:
-                    flags = ", ".join(f"{f}={g[f]}" for f in sorted(_OLD_GRADE_FLAGS))
-                    problems.append(f"{scheme['name']}, grade {g['grade']}: points={g['points']}, {flags}")
-                g = converted
-            grades.append(g)
-        schemes.append(dict(scheme, grades=grades))
+    problems = []
+    value = [_convert_scheme(s, problems) for s in row.value]
     if problems:
         raise RuntimeError(
             "These grades of the grading_schemes setting match no grade category, so converting "
             "them would change how they count in the GPAs. Correct them in the dump and restore "
             "again:\n  " + "\n  ".join(problems))
-    M.Setting.update(value=schemes).where(M.Setting.id == row.id).execute()
+    if value != row.value:
+        M.Setting.update(value=value).where(M.Setting.id == row.id).execute()
 
 
 def _pg_env(cfg: dict) -> dict:

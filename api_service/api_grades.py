@@ -126,20 +126,6 @@ def _student_header(stu):
     return data
 
 
-def _semester_view(stu, enrol_type, hide_undeclared):
-    """The student's sessions in date order, their record by semester
-    (transcript.semester_view) and each session's grade rules; hide_undeclared
-    as for get_student_courses_perf_filtered."""
-    perf = get_student_courses_perf_filtered(stu, False, enrol_type,
-                                             hide_undeclared=hide_undeclared)
-    sessions = perf["acad_sessions"]
-    additional = {s for s in sessions if perf["enrollments"][s]["is_additional"]}
-    rules = apiVC.grading_rules(apiVC.degree_level(stu.person.degree), sessions)
-    view = TR.semester_view(sessions, {s: perf["enrollments"][s]["courses"] for s in sessions},
-                            additional, rules)
-    return perf, view, rules
-
-
 def _not_a_semester(acad_session):
     """Why a session has no grade card, if it is an additional one."""
     acs = DB.AcademicSession.get_or_none(DB.AcademicSession.code == acad_session)
@@ -163,7 +149,9 @@ def _get_semester_grade_data(entry_no, acad_session, enrol_type, hide_undeclared
     stu = get_user_by_org_id(entry_no)
     if not stu:
         raise C.AcadStackException(f"Student {entry_no} not found!")
-    perf, view, _ = _semester_view(stu, enrol_type, hide_undeclared)
+    perf = get_student_courses_perf_filtered(stu, False, enrol_type,
+                                             hide_undeclared=hide_undeclared)
+    view = perf["record"]
     semester = view["semester_of"].get(acad_session)
     sem = next((s for s in view["semesters"] if s["semester"] == semester), None)
     if not sem:
@@ -265,12 +253,13 @@ def _photo_data_uri(stu):
         return None
 
 
-def _requirements(stu, perf, courses, rules):
-    """How far the student's transcript rows (courses) meet the degree
-    requirement set for their program, department and batch
-    (transcript.requirement_status), with each course type's label; if the
-    program has sets but none applies, {"defined": False} and the batch; None
-    if the program has no set, so the transcript says nothing about them."""
+def _requirements(stu, perf):
+    """How far the student's record (perf, as get_student_courses_perf_filtered
+    gives it) meets the degree requirement set for their program, department
+    and batch (transcript.requirement_status), with each course type's label;
+    if the program has sets but none applies, {"defined": False} and the
+    batch; None if the program has no set, so the transcript says nothing
+    about them."""
     person = stu.person
     reqs = ST.get("degree_requirements")
     if not any(r["degree"] == person.degree for r in reqs):
@@ -278,9 +267,10 @@ def _requirements(stu, perf, courses, rules):
     req = TR.resolve_requirement(reqs, person.degree, person.dept_name, person.year_of_entry)
     if req is None:
         return {"defined": False, "batch": person.year_of_entry or "-"}
+    sessions = perf["acad_sessions"]
     status = TR.requirement_status(
-        req, courses, {s: perf["enrollments"][s]["courses"] for s in perf["acad_sessions"]},
-        rules)
+        req, perf["record"]["courses"], {s: perf["enrollments"][s]["courses"] for s in sessions},
+        apiVC.grading_rules(apiVC.degree_level(person.degree), sessions))
     types = apiVC.static_data_item("CourseTypes")
     for line in status["categories"]:
         line["label"] = apiVC.label_for_static_data_item(line["category"], types)
@@ -299,22 +289,25 @@ async def download_transcript(entry_no, enrol_type):
         stu = get_user_by_org_id(entry_no)
         if not stu or "roster.student" not in P.perms_of(stu.role):
             raise C.AcadStackException(f"Student {entry_no} not found!")
-        perf, view, rules = _semester_view(stu, enrol_type, hide_undeclared=is_own)
-        semesters = view["semesters"]
+        perf = get_student_courses_perf_filtered(stu, False, enrol_type,
+                                                 hide_undeclared=is_own)
+        semesters = perf["record"]["semesters"]
         if not semesters:
             raise C.AcadStackException(f"No results of {entry_no} to show yet.")
+        last = semesters[-1]
         data = {**_student_header(stu), "enrol_type": enrol_type, "semesters": semesters,
-                "cgpa": semesters[-1]["cgpa"], "photo": _photo_data_uri(stu)}
-        courses = [c for s in semesters for c in s["courses"]]
+                "cgpa": last["cgpa"], "cum_creg": last["cum_creg"], "cec": last["cec"],
+                "backlogs": last["backlogs"], "photo": _photo_data_uri(stu)}
         # Degree requirements are set for the regular degree only, not for a
         # minor or concentration.
         if enrol_type == "C":
-            requirements = _requirements(stu, perf, courses, rules)
+            requirements = _requirements(stu, perf)
             if requirements is not None:
                 data["requirements"] = requirements
         # Passed in: the session of the last course cleared, once all are
+        courses = perf["record"]["courses"]
         if all(c["cleared"] for c in courses):
-            data["passed_in"] = max((c["passed_in"] for c in courses),
+            data["passed_in"] = max((c["cleared_in"] for c in courses),
                                     key=perf["acad_sessions"].index)
         return await _pdf_response(_fill_report("transcript.html", data),
                                    f"transcript_{entry_no}.pdf")

@@ -318,10 +318,10 @@ def session_order():
     return {c: i for i, c in enumerate(TR.sort_sessions(codes, session_start_dates(codes)))}
 
 
-def grading_rules(level, acad_sessions):
-    """The grade rules ({grade: entry}) of the grading scheme that applies to a
-    student of this program level in each of the given sessions, as
-    {session: rules}. A program without a level is taken as PG."""
+def grading_schemes_of(level, acad_sessions):
+    """The grading scheme that applies to a student of this program level in
+    each of the given sessions, as {session: scheme}. A program without a
+    level is taken as PG."""
     schemes, order = ST.get("grading_schemes"), session_order()
     level = level or "PG"
     res = {}
@@ -331,6 +331,14 @@ def grading_rules(level, acad_sessions):
             raise C.AcadStackException(
                 f"No grading scheme applies to {level} students in session {s}.")
     return res
+
+
+def grading_rules(level, acad_sessions):
+    """The grade rules ({grade: entry}) of the grading scheme that applies to a
+    student of this program level in each of the given sessions, as
+    {session: rules}."""
+    return {s: TR.grade_rules(scheme)
+            for s, scheme in grading_schemes_of(level, acad_sessions).items()}
 
 
 def scheme_grades():
@@ -365,7 +373,8 @@ def credit_earning_rows():
     sessions, grades))."""
     schemes, order = ST.get("grading_schemes"), session_order()
     rows = [(lvl, s, g) for lvl in VOCAB_ATTRS["Degrees"]["level"] for s in order
-            for g, e in (TR.resolve_scheme(schemes, lvl, s, order) or {}).items()
+            for g, e in TR.grade_rules(TR.resolve_scheme(schemes, lvl, s, order)
+                                       or {"grades": []}).items()
             if TR.earns_credit(e)]
     return [list(x) for x in zip(*rows)] or [[], [], []]
 
@@ -374,7 +383,8 @@ def check_grading_schemes(schemes):
     """Raises ValueError if a value for the grading_schemes setting names an
     unknown session, has a range that ends before it starts, has two ranges
     of a level that overlap without one being inside the other (so the
-    narrowest is always clear), or changes the rules of a closed session.
+    narrowest is always clear), or changes the grades or policy of a closed
+    session.
     A value of the wrong shape is left for settings.save to refuse."""
     if not ST.SETTINGS["grading_schemes"][1](schemes):
         return
@@ -396,13 +406,21 @@ def check_grading_schemes(schemes):
                                  "same level, one range must lie inside the other.")
         ranges.append((s, lo, hi))
 
+    def rules_of(scheme):
+        # What decides a student's results: the grades, in any order, and the
+        # policy; not the name or range
+        return scheme and {**{k: v for k, v in scheme.items()
+                              if k not in ("name", "from_session", "until_session")},
+                           "grades": TR.grade_rules(scheme)}
+
     old = ST.get("grading_schemes")
     closed = {r.acad_session for r in M.AcademicCalendar.select(M.AcademicCalendar.acad_session)
               .where(M.AcademicCalendar.event_code == "SESSION_CLOSED")}
     for acs in (c for c in order if c in closed):
         for lvl in VOCAB_ATTRS["Degrees"]["level"]:
-            before = TR.resolve_scheme(old, lvl, acs, order)
-            if before is not None and before != TR.resolve_scheme(schemes, lvl, acs, order):
+            before = rules_of(TR.resolve_scheme(old, lvl, acs, order))
+            if before is not None and \
+                    before != rules_of(TR.resolve_scheme(schemes, lvl, acs, order)):
                 raise ValueError(f"Session {acs} is closed, and this change alters the "
                                  f"grading rules of its {lvl} students.")
 

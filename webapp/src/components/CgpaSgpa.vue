@@ -43,6 +43,7 @@
           <div class="col">Cred Earned</div>
           <div class="col">Cred Registered</div>
           <div class="col">Commulative earned Total</div>
+          <div class="col">Cumul. Registered</div>
           <div class="col" v-if="hasPermission('grades.cgpa_report')">
               <a class="btn btn-outline-success" :href="`download_cgpa_sgpa/${search_crit.acad_session || '-'}/${search_crit.degree || '-'}/${search_crit.entry_year || '-'}`">Download CSV</a>
           </div>
@@ -55,12 +56,13 @@
           <div class="col-md-1">{{s.roll_no}}</div>
           <div class="col-md-2">{{s.first_name + "" + s.last_name}}</div>
           <div class="col">{{labelFor(SD.Departments, s.dept_name)}}</div>
-         <div class="col-md-1">{{s.cgpa}}</div>
+         <div class="col-md-1">{{s.cgpa === null ? "N/A" : s.cgpa}}</div>
          <div class="col-md-1">{{s.sgpa}}</div>
          <div class="col">{{s.cred_earned}}</div>
           <div class="col">{{s.cred_registered}}</div>
           <div class="col">{{s.cred_earned_total}}</div>
-          
+          <div class="col">{{s.cred_registered_total}}</div>
+
         </div>
       </div>
     </div>

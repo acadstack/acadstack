@@ -10,7 +10,7 @@ __status__ = "Development"
 import json
 from quart import Blueprint, request
 from create_email import send_credit_violation_email
-from api_course_enrolment import __get_student_courses_perf
+from api_course_enrolment import get_student_courses_perf_filtered
 
 import logging
 import api_common as apiVC
@@ -351,6 +351,8 @@ async def get_slotwise_courses(acad_session):
         return apiVC.error_json(msg)
 
 def __process_credits_gen_request(acad_session):
+    """Saves, for each student enrolled in the session, the core (C) figures of
+    the semester that is the session for them (transcript.student_record)."""
     try:
         cursor = DB.db.execute_sql(C.sql_by_id("get_students_having_enrolment"),
                                 [acad_session])
@@ -364,40 +366,35 @@ def __process_credits_gen_request(acad_session):
         with DB.db.atomic() as txn:
             for (user_id, roll_no) in entry_nos:
                 stu = DB.User.get_by_id(user_id)
-                # Fetch the student's credits data; a withheld result counts:
-                # the hold hides it from the student, not from the staff who
-                # see the CGPA report
-                data = __get_student_courses_perf(stu, False, hide_undeclared=False)
-                if not (data['enrollments']["CC"] or data['enrollments']["CM"] 
-                        or data['enrollments']["C"]):
-                    logging.error(f"Student record not found for entry no. {roll_no}")
+                # Only declared results count, a later session's provisional
+                # grades not. A withheld result counts: the hold hides it from
+                # the student, not from the staff who see the CGPA report.
+                record = get_student_courses_perf_filtered(
+                    stu, False, "C", hide_undeclared=False, declared_only=True)["record"]
+                semester = record["semester_of"].get(acad_session)
+                sem = next((s for s in record["semesters"] if s["semester"] == semester), None)
+                if not sem:
+                    # Such as when the grades were reset to NA: a row saved
+                    # earlier would keep its old figures in the CGPA report.
+                    DB.StudentCredits.delete().where(
+                        (DB.StudentCredits.student == user_id) &
+                        (DB.StudentCredits.acad_session == acad_session)).execute()
+                    logging.info(f"{acad_session} is not a semester with graded core "
+                                 f"courses of {roll_no}; no credits data saved.")
                     continue
-                # Save the credits data
-                sc_qry = DB.StudentCredits.select().where(
-                            (DB.StudentCredits.student == user_id) &
-                            (DB.StudentCredits.acad_session == acad_session))
-                sc_exists = sc_qry.exists()
-                sc = DB.StudentCredits()
-                if sc_exists:
-                    sc = sc_qry[0]
-                
-                for enrol_type, _data in data['enrollments'].items():
-                    if _data["enrollments"]:
-                         if acad_session in _data["enrollments"].keys():
-                            perf_data = _data["enrollments"][acad_session]
-                            sc.acad_session = acad_session
-                            sc.student = user_id
-                            sc.cgpa = perf_data["cgpa"]
-                            sc.sgpa = perf_data["sgpa"]
-                            sc.cred_earned = perf_data["ec"]
-                            sc.cred_earned_total = perf_data["cec"]
-                            sc.cred_registered = perf_data["creg"]
-
-                            if sc_exists:
-                                apiVC.update_entity(DB.StudentCredits, sc, 
-                                                    outside_request=True)
-                            else:
-                                apiVC.save_entity(sc, True)
+                sc = DB.StudentCredits.get_or_none(
+                    (DB.StudentCredits.student == user_id) &
+                    (DB.StudentCredits.acad_session == acad_session))
+                is_new = sc is None
+                if is_new:
+                    sc = DB.StudentCredits(student=user_id, acad_session=acad_session)
+                sc.sgpa, sc.cgpa = sem["sgpa"], sem["cgpa"]
+                sc.cred_earned, sc.cred_registered = sem["ec"], sem["creg"]
+                sc.cred_earned_total, sc.cred_registered_total = sem["cec"], sem["cum_creg"]
+                if is_new:
+                    apiVC.save_entity(sc, True)
+                else:
+                    apiVC.update_entity(DB.StudentCredits, sc, outside_request=True)
         msg = f"Data generated successfully for {len(entry_nos)} students. "
         "Please contact the admin for customized report."
         logging.info(msg)
@@ -411,6 +408,11 @@ def __process_credits_gen_request(acad_session):
 @P.require("credits.generate")
 async def generate_students_credits_info(acad_session):
     try:
+        acs = DB.AcademicSession.get_or_none(DB.AcademicSession.code == acad_session)
+        if acs and acs.kind != "REG":
+            return apiVC.error_json(
+                f"{acad_session} is not a semester: its results count in the semester "
+                "before it. Generate the credits data of that semester's session again.")
         # The stored credits are those of the released grades
         if not VAL.is_result_declared(acad_session):
             return apiVC.error_json(f"Results of {acad_session} are not declared yet. "
@@ -492,7 +494,7 @@ async def cgpa_sgpa():
                          'last_name': row[2],'dept_name': row[3],
                          'cgpa': row[4], 'sgpa': row[5], 
                          'cred_earned': row[6], 'cred_registered': row[7],
-                         'cred_earned_total': row[8]})
+                         'cred_earned_total': row[8], 'cred_registered_total': row[9]})
 
         res = {"data": data}
         return apiVC.ok_json(res)

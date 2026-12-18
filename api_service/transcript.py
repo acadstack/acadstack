@@ -6,6 +6,7 @@ the database or the session.
 
 import logging
 import math
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 import common as C
 from common import AcadStackException
@@ -21,6 +22,11 @@ CREDIT_ENROL_TYPES = ("C", "CM", "CC")
 GRADE_CATEGORIES = ("PASS", "FAIL", "CREDIT_NO_GPA", "EXCLUDED")
 # The categories whose grades have points
 GRADED_CATEGORIES = ("PASS", "FAIL")
+
+# The policy settings of a grading scheme (see student_record)
+REPEAT_POLICIES = ("LATEST", "BEST", "CUMULATIVE")
+FULL_REPEAT_SGPA = ("ORIGINAL", "OWN")
+ROUNDING_METHODS = {"HALF_UP": ROUND_HALF_UP, "TRUNCATE": ROUND_DOWN}
 
 
 def earns_credit(rule):
@@ -45,10 +51,15 @@ def scheme_range(scheme, order):
             math.inf if hi is None else order.get(hi))
 
 
+def grade_rules(scheme):
+    """The grades of a grading scheme, as {grade: entry}."""
+    return {g["grade"]: g for g in scheme["grades"]}
+
+
 def resolve_scheme(schemes, level, acad_session, order):
-    """The grade rules ({grade: entry}) of the scheme of this level whose
-    session range contains the session, the narrowest one if several do; None
-    if none does. order gives each session's position."""
+    """The grading scheme of this level whose session range contains the
+    session, the narrowest one if several do; None if none does. order gives
+    each session's position."""
     pos = order.get(acad_session)
     best, best_range = None, None
     for s in schemes:
@@ -58,7 +69,7 @@ def resolve_scheme(schemes, level, acad_session, order):
         covers = lo <= pos <= hi if pos is not None else (lo, hi) == (-math.inf, math.inf)
         if covers and (best is None or (lo, -hi) > (best_range[0], -best_range[1])):
             best, best_range = s, (lo, hi)
-    return {g["grade"]: g for g in best["grades"]} if best else None
+    return best
 
 
 def course_credits(course):
@@ -71,80 +82,6 @@ def course_credits(course):
     if credits is None:
         raise AcadStackException(f"Credits missing for course {course["code"]}")
     return round(credits, 2)
-
-
-def _credit_totals(courses, rules):
-    """The credit and point sums behind the SGPA and CGPA of course rows, under
-    the grade rules ({grade: entry} of a grading scheme) of their session."""
-    ec, s_ec, pts_sgpa, pts_cgpa = 0, 0, 0, 0
-    creg, creg_wo_audit, out_of_gpa = 0, 0, 0
-    for c in courses:
-        # Take only confirmed enrolments in finished courses
-        if c["enrol_status"] != "ENRO":
-            continue
-
-        cc = course_credits(c)
-        # Total registered credits
-        creg += cc
-        # Only credit courses count towards the GPAs and earned credits
-        if c["enrol_type"] not in CREDIT_ENROL_TYPES:
-            continue
-        creg_wo_audit += cc
-
-        # Rule of the grade secured in this course; a grade the scheme doesn't
-        # have (such as NA, not graded yet) has no points and earns nothing.
-        rule = rules.get(c["grade"], {})
-        category = rule.get("category")
-
-        # A grade without points leaves the SGPA; earned credit without a GPA
-        # also leaves the CGPA.
-        if category in ("CREDIT_NO_GPA", "EXCLUDED"):
-            out_of_gpa += cc
-        if earns_credit(rule):
-            ec += cc
-            if category == "CREDIT_NO_GPA":
-                s_ec += cc
-
-        if category in GRADED_CATEGORIES:
-            pts_sgpa += rule["points"] * cc
-            if category == "PASS":
-                pts_cgpa += rule["points"] * cc
-        else:
-            logging.debug(f"Points not mapped for grade {c['grade']}!")
-
-    return {"ec": ec, "s_ec": s_ec, "pts_sgpa": pts_sgpa, "pts_cgpa": pts_cgpa,
-            "creg": creg, "creg_sgpa": creg_wo_audit - out_of_gpa}
-
-
-def _ratio(points, credits):
-    return round(points / credits, 2) if credits > 0 else 0
-
-
-def session_gpa(courses, rules):
-    """SGPA, earned credits and CGPA points of one session's course rows, under
-    the grade rules ({grade: entry} of a grading scheme) of that session."""
-    t = _credit_totals(courses, rules)
-    return {"sgpa": _ratio(t["pts_sgpa"], t["creg_sgpa"]), "ec": t["ec"], "s_ec": t["s_ec"],
-            "creg": t["creg"], "cgpa": _ratio(t["pts_cgpa"], t["ec"] - t["s_ec"]),
-            "pts_cgpa": t["pts_cgpa"]}
-
-
-def cumulative_gpa(sessions, rules):
-    """For each session's course rows, in chronological order: its SGPA,
-    earned and registered credits, and the cumulative earned credits (cec)
-    and CGPA up to and including it. rules holds each session's grade rules,
-    in the same order."""
-    ec, pts_cgpa, s_ec = 0, 0, 0
-    results = []
-    for courses, session_rules in zip(sessions, rules):
-        cg = session_gpa(courses, session_rules)
-        pts_cgpa += cg["pts_cgpa"]
-        s_ec += cg["s_ec"]
-        ec += cg["ec"]
-        results.append({"sgpa": cg["sgpa"], "ec": cg["ec"], "creg": cg["creg"],
-                        "cec": ec,
-                        "cgpa": round(pts_cgpa / (ec - s_ec), 2) if (ec - s_ec) > 0 else 0})
-    return results
 
 
 def batch_range(req):
@@ -186,9 +123,9 @@ def _audit_credits(course):
 def requirement_status(req, rows, courses_of, rules):
     """How far a student's record meets a degree requirement set.
 
-    rows: the transcript's course rows (semester_view), each course once with
-    its best attempt; a row's credits count in the total, and under its course
-    type when it earned credit. The type is the attempt's own (cc_category);
+    rows: the courses of the student's record (student_record), each once; a
+    course's credits count in the total, and under its course type, when it
+    was cleared. The type is that of its passing attempt (cc_category);
     an attempt in an offering not categorised for the student, such as a
     repeat in a summer term, takes that of the latest other attempt that has
     one. courses_of: {session: course rows}, sessions in date order, of which
@@ -233,65 +170,212 @@ def roman(n):
     return out
 
 
-def semester_view(sessions, courses_of, additional, rules):
-    """The student's record by semester, each course once, as grade cards and
-    transcripts print it.
+def _round(value, scheme):
+    """value (a Decimal) under the scheme's rounding rule, as a float."""
+    r = scheme["rounding"]
+    return float(value.quantize(Decimal(1).scaleb(-r["decimals"]),
+                                rounding=ROUNDING_METHODS[r["method"]]))
+
+
+def _gpa(attempts, scheme):
+    """The grade points, credits and GPA of graded attempts; the GPA is None
+    (N/A) when there are no credits. Full precision until the final rounding."""
+    points = sum((a["points"] * a["credits"] for a in attempts), Decimal(0))
+    credits = sum((a["credits"] for a in attempts), Decimal(0))
+    return float(points), float(credits), _round(points / credits, scheme) if credits else None
+
+
+def _kept(attempts, repeat_policy):
+    """The graded attempts that count in the CGPA under the repeat policy, the
+    attempts in date order: LATEST keeps each course's last attempt, BEST its
+    highest-point one (the later one on a tie), CUMULATIVE every attempt."""
+    if repeat_policy == "CUMULATIVE":
+        return attempts
+    kept = {}
+    for a in attempts:
+        if repeat_policy == "LATEST" or a["points"] >= kept.get(a["code"], a)["points"]:
+            kept[a["code"]] = a
+    return list(kept.values())
+
+
+def student_record(sessions, courses_of, kinds, scheme_of):
+    """The student's record by semester: the one computation behind every
+    SGPA, CGPA and credit figure (docs/gpa-engine-spec.md).
 
     sessions: the student's sessions in date order; courses_of: {session:
-    course rows}; additional: the codes of the additional sessions among them
-    (summer terms, re-exams, ...); rules: {session: grade rules}.
+    course rows}; kinds: {session: ADDITIONAL or SUPPLEMENTARY} for the extra
+    sessions, the others being REG; scheme_of: {session: grading scheme}.
 
-    The regular sessions with a confirmed credit enrolment are semesters 1, 2,
-    ... in date order. A course appears once, in the semester of its first
-    attempt (one taken first in an additional session belongs to the semester
-    before it), with the last attempt that earned credit, else the last
-    attempt; passed_in is that attempt's session and starred marks a course
-    attempted more than once. Attempts without a grade (NA: not graded, or
-    hidden from the student) are left out. Each row counts under the grade
-    rules of its own session.
+    Only confirmed credit enrolments count. An attempt is scored under the
+    grades of its own session's scheme; a PASS in a SUPPLEMENTARY session
+    gets at most that scheme's supplementary_cap points, and takes the
+    credits of the course's earlier attempt if it has none. Ungraded (NA)
+    attempts are left out.
 
-    Returns {"semester_of": {regular session: semester}, "semesters": [...]},
-    the semesters in order, those without courses left out, each with its
-    courses (by code), registered credits (creg), earned credits (ec), grade
-    points (pts), SGPA, and the cumulative earned credits (cec), grade points
-    (cum_pts) and CGPA up to it."""
-    rows = [(s, c) for s in sessions for c in courses_of.get(s, [])
-            if c["enrol_status"] == "ENRO" and c["enrol_type"] in CREDIT_ENROL_TYPES]
-    regular = [s for s in sessions if s not in additional and any(rs == s for rs, _ in rows)]
+    The regular sessions with a credit enrolment are semesters 1, 2, ...;
+    an extra session belongs to the semester before it (to the first if
+    none). Semester k's scheme (that of its regular session) decides its
+    SGPA, CGPA and rounding:
+    - sgpa_lock on: semester k's SGPA counts the PASS and FAIL attempts of
+      its regular session; those of its extra sessions count in the CGPA
+      only.
+    - sgpa_lock off: the extra sessions' attempts count in semester k's SGPA
+      too. A later pass of a course failed in semester k replaces the F in
+      semester k's SGPA, and from then on counts in semester k's figures:
+      always when taken in an extra session, and when taken in a later
+      regular semester under full_repeat_sgpa ORIGINAL (under OWN it counts
+      in its own semester, beside the F). A failed attempt that would
+      replace the F changes nothing and counts in no SGPA.
+    The CGPA of semester k counts the attempts that count in semesters 1 to
+    k, each course resolved under repeat_policy, leaving out FAIL attempts
+    without fails_in_cgpa.
+
+    Returns {"semester_of": {regular session: semester}, "semesters": [...],
+    "attempts": [...], "courses": [...]}:
+    - each semester with attempts, in order: its number and roman numeral;
+      the SGPA and CGPA (None for N/A), and the decimals of their rounding
+      rule; its registered credits (creg, the
+      SGPA's credits), earned credits (ec), grade points (pts); the
+      cumulative registered credits (cum_creg, the CGPA's credits), earned
+      credits (cec, each course once, if passed) and grade points
+      (cum_pts); the active backlogs (courses whose last attempt with a
+      result is a FAIL); and the course rows to print (courses). With
+      show_all_attempts (the scheme of the course's first semester), every
+      attempt is printed, in the semester where it counts; without it, each
+      course once, in its first semester, with the attempt kept under that
+      semester's repeat_policy (the closed-session check then guards it).
+      A row is the course row plus its credit, passed_in (its session),
+      starred (the course was attempted more than once), cleared (some
+      attempt earned credit) and mark: REPLACED for a failed attempt whose
+      place in the SGPA a later pass took, NOT_IN_SGPA for another graded
+      attempt that counts in no SGPA, else None;
+    - each attempt: session, code, id (the course row's), category (that of
+      its grade; None for a grade the scheme lacks), the semester whose SGPA
+      it counts in (sgpa_semester, or None) and replaced;
+    - each course once: code, credit, cleared, cleared_in (the session of
+      its last pass) and cc_category (that of its last pass, else of its
+      last attempt; None if not categorised)."""
+    kinds = {s: kinds.get(s, "REG") for s in sessions}
+    credit_rows = [(s, c) for s in sessions for c in courses_of.get(s, [])
+                   if c["enrol_status"] == "ENRO" and c["enrol_type"] in CREDIT_ENROL_TYPES]
+    regular = [s for s in sessions if kinds[s] == "REG" and any(rs == s for rs, _ in credit_rows)]
     semester_of = {s: n for n, s in enumerate(regular, start=1)}
 
     def semester_for(session):
         before = sessions[:sessions.index(session) + 1]
         return next((semester_of[s] for s in reversed(before) if s in semester_of), 1)
 
-    def passed(session, course):
-        return earns_credit(rules[session].get(course["grade"], {}))
+    # Semester k's scheme: that of its regular session, or of its first session
+    sem_scheme = {}
+    for s in sessions:
+        sem_scheme.setdefault(semester_for(s), scheme_of[s])
+    for s, n in semester_of.items():
+        sem_scheme[n] = scheme_of[s]
 
-    attempts = {}
-    for s, c in rows:
-        if c["grade"] != C.NO_GRADE:
-            attempts.setdefault(c["code"], []).append((s, c))
+    # Step 1: score each attempt
+    attempts, credits_of = [], {}
+    for s, c in credit_rows:
+        if c["grade"] == C.NO_GRADE:
+            continue
+        rule = grade_rules(scheme_of[s]).get(c["grade"], {})
+        category = rule.get("category")
+        credits = Decimal(str(course_credits(c)))
+        if credits == 0 and kinds[s] == "SUPPLEMENTARY":
+            credits = credits_of.get(c["code"], credits)
+        if credits:
+            credits_of[c["code"]] = credits
+        points = Decimal(str(rule["points"])) if category in GRADED_CATEGORIES else None
+        cap = scheme_of[s]["supplementary_cap"]
+        if category == "PASS" and kinds[s] == "SUPPLEMENTARY" and cap is not None:
+            points = min(points, Decimal(str(cap)))
+        attempts.append({"session": s, "row": c, "code": c["code"], "credits": credits,
+                         "category": category, "points": points, "earns": earns_credit(rule),
+                         "own": semester_for(s), "sgpa": None, "replaced": False})
 
-    by_semester = {}
-    for tries in attempts.values():
-        cleared = [t for t in tries if passed(*t)]
-        session, course = (cleared or tries)[-1]
-        by_semester.setdefault(semester_for(tries[0][0]), []).append(
-            {**course, "credit": course_credits(course), "passed_in": session,
-             "starred": len(tries) > 1, "cleared": bool(cleared),
-             "totals": _credit_totals([course], rules[session])})
+    # Step 2: the SGPA each graded attempt counts in
+    replaceable = {}  # code: its failed attempt in the SGPA of a lock-off semester
+    for a in attempts:
+        if a["category"] not in GRADED_CATEGORIES:
+            continue
+        own, regular_attempt = a["own"], kinds[a["session"]] == "REG"
+        failed = replaceable.get(a["code"])
+        if failed and (not regular_attempt or
+                       sem_scheme[failed["sgpa"]]["full_repeat_sgpa"] == "ORIGINAL"):
+            if a["category"] == "PASS":
+                a["sgpa"], failed["sgpa"], failed["replaced"] = failed["sgpa"], None, True
+                del replaceable[a["code"]]
+            continue
+        locked = sem_scheme[own]["sgpa_lock"]
+        if regular_attempt or not locked:
+            a["sgpa"] = own
+        if a["category"] == "PASS":
+            replaceable.pop(a["code"], None)
+        elif a["sgpa"] is not None and not locked:
+            replaceable[a["code"]] = a
+    for a in attempts:
+        # The semester whose figures the attempt counts in
+        a["home"] = a["own"] if a["sgpa"] is None else a["sgpa"]
 
-    semesters, cum = [], {"ec": 0, "s_ec": 0, "pts_cgpa": 0}
-    for n in sorted(by_semester):
-        courses = sorted(by_semester[n], key=lambda c: c["code"])
-        t = {k: sum(c["totals"][k] for c in courses) for k in courses[0]["totals"]}
-        for k in cum:
-            cum[k] += t[k]
+    # The rows to print, by semester
+    tries_of = {}
+    for a in attempts:
+        tries_of.setdefault(a["code"], []).append(a)
+    printed = {}
+    for code, tries in tries_of.items():
+        first = tries[0]["own"]
+        cleared = any(t["earns"] for t in tries)
+        if sem_scheme[first]["show_all_attempts"]:
+            shown = [(t["home"], t) for t in tries]
+        else:
+            graded = [t for t in tries if t["category"] in GRADED_CATEGORIES]
+            if graded:
+                pick = _kept(graded, sem_scheme[first]["repeat_policy"])[-1]
+            else:
+                pick = ([t for t in tries if t["earns"]] or tries)[-1]
+            shown = [(first, pick)]
+        for n, t in shown:
+            printed.setdefault(n, []).append(
+                {**t["row"], "credit": float(t["credits"]), "passed_in": t["session"],
+                 "starred": len(tries) > 1, "cleared": cleared,
+                 "mark": "REPLACED" if t["replaced"] else
+                 "NOT_IN_SGPA" if t["category"] in GRADED_CATEGORIES and t["sgpa"] is None
+                 else None})
+
+    # Steps 3 to 6: the figures of each semester
+    order = {s: i for i, s in enumerate(sessions)}
+    semesters = []
+    for n in sorted({a["own"] for a in attempts} | {a["home"] for a in attempts}):
+        scheme = sem_scheme[n]
+        pts, creg, sgpa = _gpa([a for a in attempts if a["sgpa"] == n], scheme)
+        upto = [a for a in attempts if a["home"] <= n]
+        graded = [a for a in upto if a["category"] in GRADED_CATEGORIES]
+        in_cgpa = [a for a in _kept(graded, scheme["repeat_policy"])
+                   if scheme["fails_in_cgpa"] or a["category"] == "PASS"]
+        cum_pts, cum_creg, cgpa = _gpa(in_cgpa, scheme)
+        passed = {a["code"]: a["credits"] for a in upto if a["earns"]}
+        last_result = {a["code"]: a["category"] for a in upto
+                       if a["category"] in ("PASS", "FAIL", "CREDIT_NO_GPA")}
         semesters.append({
-            "semester": n, "roman": roman(n), "courses": [{k: v for k, v in c.items() if k != "totals"}
-                                       for c in courses],
-            "creg": t["creg"], "ec": t["ec"], "pts": t["pts_sgpa"],
-            "sgpa": _ratio(t["pts_sgpa"], t["creg_sgpa"]),
-            "cec": cum["ec"], "cum_pts": cum["pts_cgpa"],
-            "cgpa": _ratio(cum["pts_cgpa"], cum["ec"] - cum["s_ec"])})
-    return {"semester_of": semester_of, "semesters": semesters}
+            "semester": n, "roman": roman(n), "decimals": scheme["rounding"]["decimals"],
+            "courses": sorted(printed.get(n, []),
+                              key=lambda r: (r["code"], order[r["passed_in"]])),
+            "creg": creg, "ec": float(sum(a["credits"] for a in attempts
+                                          if a["home"] == n and a["earns"])),
+            "pts": pts, "sgpa": sgpa,
+            "cum_creg": cum_creg, "cec": float(sum(passed.values())), "cum_pts": cum_pts,
+            "cgpa": cgpa,
+            "backlogs": sorted(code for code, cat in last_result.items() if cat == "FAIL")})
+
+    courses = []
+    for code, tries in tries_of.items():
+        passes = [t for t in tries if t["earns"]]
+        last = (passes or tries)[-1]
+        courses.append({
+            "code": code, "credit": float(last["credits"]), "cleared": bool(passes),
+            "cleared_in": passes[-1]["session"] if passes else None,
+            "cc_category": last["row"].get("cc_category")})
+    return {"semester_of": semester_of, "semesters": semesters, "courses": courses,
+            "attempts": [{"session": a["session"], "code": a["code"], "id": a["row"].get("id"),
+                          "category": a["category"], "sgpa_semester": a["sgpa"],
+                          "replaced": a["replaced"]}
+                         for a in attempts]}

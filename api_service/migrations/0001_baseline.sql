@@ -597,11 +597,12 @@ CREATE TABLE public.studentcredits (
     txn_login_id character varying(40),
     student_id bigint NOT NULL,
     acad_session character varying(30) NOT NULL,
-    cgpa real NOT NULL,
-    sgpa real NOT NULL,
+    cgpa real,
+    sgpa real,
     cred_earned real NOT NULL,
     cred_registered real NOT NULL,
-    cred_earned_total real NOT NULL
+    cred_earned_total real NOT NULL,
+    cred_registered_total real
 );
 
 CREATE SEQUENCE public.studentcredits_id_seq

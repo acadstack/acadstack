@@ -1,9 +1,14 @@
 <!DOCTYPE html>
-{# The transcript: every semester's courses, each once. The space at the top is
+{# The transcript: every semester's courses (every attempt, or each course once,
+   as the grading scheme says). The space at the top is
    left blank for the institute's letterhead; an institute may supply its own
    copy of this file in the report_templates folder of the upload folder. #}
 {% autoescape true %}
 {% macro num(x) %}{{ "%g" | format(x) }}{% endmacro %}
+{# A GPA with its scheme's decimals; None is N/A (no GPA credits) #}
+{% macro gpa(x, decimals) %}{% if x is none %}N/A{% else %}{{ ("%." ~ decimals ~ "f") | format(x) }}{% endif %}{% endmacro %}
+{# Why a printed attempt counts in no SGPA (transcript.student_record) #}
+{% macro mark(c) %}{% if c.mark == "REPLACED" %} (replaced){% elif c.mark == "NOT_IN_SGPA" %} (not in SGPA){% endif %}{% endmacro %}
 <html>
 <head>
     <meta charset="utf-8">
@@ -55,7 +60,7 @@
             <tr{% if loop.first %} class="first"{% endif %}>
                 <td>{% if loop.first %}{{ s.roman }}{% endif %}</td>
                 <td>{{ c.code | upper }}{% if c.starred %}*{% endif %}</td>
-                <td class="subject">{{ c.title }}</td>
+                <td class="subject">{{ c.title }}{{ mark(c) }}</td>
                 <td>{{ num(c.credit) }}</td>
                 <td>{{ c.grade }}</td>
                 <td class="passed">{{ c.passed_in }}</td>
@@ -68,10 +73,14 @@
     <table class="summary">
         <tr><td style="width: 10%">SEMESTER</td>
             {% for s in semesters %}<td>{{ s.roman }}</td>{% endfor %}
-            <td class="subject" style="width: 26%">CGPA : {{ "%.2f" | format(cgpa) }}</td></tr>
+            <td class="subject" style="width: 26%">CGPA : {{ gpa(cgpa, semesters[-1].decimals) }}</td></tr>
         <tr><td>SGPA</td>
-            {% for s in semesters %}<td>{{ "%.2f" | format(s.sgpa) }}</td>{% endfor %}
+            {% for s in semesters %}<td>{{ gpa(s.sgpa, s.decimals) }}</td>{% endfor %}
             <td class="subject">{% if passed_in %}Passed in : {{ passed_in }}{% endif %}</td></tr>
+    </table>
+    <table class="summary">
+        <tr><td class="subject">CREDITS REGISTERED : {{ num(cum_creg) }} &nbsp; CREDITS EARNED : {{ num(cec) }}
+            {% if backlogs %} &nbsp; BACKLOGS : {{ backlogs | join(", ") | upper }}{% endif %}</td></tr>
     </table>
     {% if requirements %}
     <table class="summary">

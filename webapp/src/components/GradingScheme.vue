@@ -2,7 +2,9 @@
 Grading Scheme screen: the grading schemes of each program level. A scheme
 applies to the sessions in its range (blank = no limit); where the ranges of
 a level overlap, the narrowest one wins. For a change in one session, copy a
-scheme and set both ends of its range to that session.
+scheme and set both ends of its range to that session. A scheme also sets how
+SGPAs and CGPAs are computed (transcript.student_record); the scheme of a
+semester's session decides that semester's figures.
 -->
 <template>
   <div class="container-fluid">
@@ -59,6 +61,60 @@ scheme and set both ends of its range to that session.
               <option v-for="a in SD.AcademicSessions" :key="a.id" :value="a.id">{{ a.value }}</option>
             </datalist>
             <div class="form-text">Only the current and next two sessions are suggested; type the code of an earlier one.</div>
+          </div>
+
+          <div class="row mb-3">
+            <div class="col-md-3">
+              <label for="schRepeat" class="form-label">Repeated course in the CGPA</label>
+              <select id="schRepeat" class="form-select" v-model="scheme.repeat_policy">
+                <option value="LATEST">Latest attempt replaces earlier ones</option>
+                <option value="BEST">Best attempt is kept</option>
+                <option value="CUMULATIVE">Every attempt counts</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="schFullRepeat" class="form-label">Pass by repeat in a later semester</label>
+              <select id="schFullRepeat" class="form-select" v-model="scheme.full_repeat_sgpa" :disabled="scheme.sgpa_lock"
+                title="Applies with the SGPA lock off; with it on, the pass counts in its own semester's SGPA">
+                <option value="ORIGINAL">Replaces the F in the original semester's SGPA</option>
+                <option value="OWN">Counts in its own semester's SGPA</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label for="schCap" class="form-label">Supplementary grade cap</label>
+              <input id="schCap" type="number" step="any" min="0" class="form-control" v-model="scheme.supplementary_cap"
+                placeholder="blank: no cap" title="Most points a pass in a supplementary exam session earns" />
+            </div>
+            <div class="col-md-2">
+              <label for="schDecimals" class="form-label">GPA decimals</label>
+              <input id="schDecimals" type="number" step="1" min="0" max="4" class="form-control"
+                v-model.number="scheme.rounding.decimals" />
+            </div>
+            <div class="col-md-2">
+              <label for="schRounding" class="form-label">Rounding</label>
+              <select id="schRounding" class="form-select" v-model="scheme.rounding.method">
+                <option value="HALF_UP">Half up</option>
+                <option value="TRUNCATE">Truncate</option>
+              </select>
+            </div>
+          </div>
+          <div class="row mb-3">
+            <div class="col-md-4 form-check ms-3">
+              <input id="schLock" type="checkbox" class="form-check-input" v-model="scheme.sgpa_lock" />
+              <label for="schLock" class="form-check-label"
+                title="On: a semester's SGPA never changes; results of summer terms and supplementary exams count in the CGPA only">
+                SGPA lock: a later pass leaves the semester's SGPA as it was</label>
+            </div>
+            <div class="col-md-3 form-check">
+              <input id="schFails" type="checkbox" class="form-check-input" v-model="scheme.fails_in_cgpa" />
+              <label for="schFails" class="form-check-label">Uncleared fails count in the CGPA</label>
+            </div>
+            <div class="col-md-4 form-check">
+              <input id="schAll" type="checkbox" class="form-check-input" v-model="scheme.show_all_attempts" />
+              <label for="schAll" class="form-check-label"
+                title="Off: each course is printed once, with the attempt that counts in the CGPA">
+                Grade cards and transcripts print every attempt</label>
+            </div>
           </div>
 
           <div class="row hdr-row mb-2 border-info border-bottom">
@@ -161,6 +217,10 @@ export default {
         const name = s.name.trim() || "(unnamed)";
         if (!s.name.trim()) return "Every scheme needs a name.";
         if (!s.grades.length) return `Scheme ${name} has no grades.`;
+        if (s.supplementary_cap !== null && !(Number.isFinite(s.supplementary_cap) && s.supplementary_cap >= 0))
+          return `Scheme ${name}: the supplementary grade cap must be 0 or more, or blank.`;
+        if (!(Number.isInteger(s.rounding.decimals) && s.rounding.decimals >= 0 && s.rounding.decimals <= 4))
+          return `Scheme ${name}: GPA decimals must be a whole number from 0 to 4.`;
         const seen = new Set();
         for (const g of s.grades) {
           const at = `Scheme ${name}, grade ${g.grade || "(blank)"}`;
@@ -181,6 +241,7 @@ export default {
         ...s,
         from_session: s.from_session || null,
         until_session: s.until_session || null,
+        supplementary_cap: s.supplementary_cap === "" || s.supplementary_cap === null ? null : Number(s.supplementary_cap),
         grades: s.grades.map(g => ({
           ...g,
           grade: g.grade.trim().toUpperCase(),

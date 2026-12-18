@@ -243,7 +243,7 @@ An event with no dates, or marked **Not held**, does not happen: what the table 
 | Course feedback | Students can submit end-of-term feedback between these dates. |
 | Grades submission | Instructors can submit grades between these dates. After the end date, running offerings become "Completed". |
 | Show feedback (midsem), Show feedback (endsem) | The date from which the feedback results can be seen. |
-| Result declaration | A single date. Students see their grades, and can download their grade sheets, only from this date. The academic section sees the grades before it. *Generate Students Credits Data* runs only from this date. |
+| Result declaration | A single date. Students see their grades, and can download their grade sheets, only from this date. The academic section sees the grades before it. *Generate Students Credits Data* runs only from this date, and only for a regular session: it saves each student's core figures of that semester. After the results of an additional term or supplementary exam, generate the data of the semester before it again. |
 | Session closed | Set only by closing the session (below). |
 
 Any events you added under *Lists → CalendarEvents* appear below these as optional rows, with the same date-range rule.
@@ -280,8 +280,27 @@ Choose a scheme in the **Scheme** box. For the chosen scheme you can set:
 
     The default scheme makes A to C- **Pass**; D **Pass**, except **Fail** for PHD; E and F **Fail**; S and NP **Credit, no GPA**, except **Left out** for S at PHD and NP at PG and PHD; and NF, U, I and W **Left out**.
   - **Audit allowed**: the grade can be given to a student auditing the course.
+- How the SGPA and CGPA are computed (see [SGPA and CGPA](#sgpa-and-cgpa) below).
 
 Buttons: **Add grade**, **Copy scheme**, **Delete scheme** and, at the top, **Save**. Nothing is stored until you press **Save**.
+
+### SGPA and CGPA
+
+Student Academics, grade cards, transcripts and *Generate Students Credits Data* all take their figures from one computation, so they agree. Only a confirmed credit enrolment counts, and each attempt is scored with the grades of its own session's scheme. Regular sessions are a student's semesters. An additional term or supplementary exam belongs to the semester before it. The scheme of a semester's session decides that semester's SGPA, CGPA and rounding.
+
+A semester's **SGPA** is the sum of points × credits over its Pass and Fail attempts, divided by their credits; those credits are its **registered credits**. Its **CGPA** does the same over every attempt up to that semester, with repeats resolved as the scheme says. A semester with no such credits shows **N/A**. **Earned credits** are those of Pass and Credit, no GPA attempts; the cumulative figure counts each course once. **Backlogs** are the courses whose last result is a Fail.
+
+Each scheme has these settings. A new installation uses the values in brackets.
+
+- **Repeated course in the CGPA** (latest attempt): the latest attempt replaces the earlier ones, the best one is kept (the later one on a tie), or every attempt counts.
+- **Uncleared fails count in the CGPA** (on): when off, the CGPA leaves out a course whose kept attempt is a Fail.
+- **SGPA lock** (on): when on, a semester's SGPA never changes. Results from an additional term or supplementary exam count in the CGPA only. When off, they count in the SGPA of the semester they belong to, and a later pass of a course failed in a semester takes the F's place in that semester's SGPA, earned credits and CGPA.
+- **Pass by repeat in a later semester** (replaces the F in the original semester): applies with the SGPA lock off. It says whether a pass by full repeat in a later regular semester takes the F's place in the original semester, or counts in its own semester's SGPA beside the F.
+- **Supplementary grade cap** (none): the most points a pass in a supplementary exam session earns. A supplementary attempt without credits takes the credits of the course's earlier attempt.
+- **GPA decimals** and **Rounding** (2, half up): rounding is done once, at the end; **Truncate** drops the further digits.
+- **Grade cards and transcripts print every attempt** (on): every attempt of a repeated course is printed, with a failed attempt marked *(replaced)* when a later pass took its place, and an attempt that counts in no SGPA marked *(not in SGPA)*. When off, each course is printed once, in the semester of its first attempt, with the attempt the CGPA keeps.
+
+On Student Academics a regular session shows its semester's figures. An additional term or supplementary exam shows none, and a note under a grade says where it counts if not in that session's SGPA.
 
 ### Common changes
 
@@ -294,7 +313,7 @@ Every level needs at least one scheme. The screen refuses a save that leaves one
 
 ### Closed sessions are protected
 
-A save is refused if it would change the grading rules that apply to a session that has been closed. For example: "Session Fall2026 is closed, and this change alters the grading rules of its UG students." Adding rules for a period that is still open is fine.
+A save is refused if it would change the grading rules that apply to a session that has been closed: its grades or any of the settings above. Renaming the scheme is fine. For example: "Session Fall2026 is closed, and this change alters the grading rules of its UG students." Adding rules for a period that is still open is fine.
 
 ### Degree requirements
 

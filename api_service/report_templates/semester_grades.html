@@ -4,6 +4,10 @@
    the report_templates folder of the upload folder. #}
 {% autoescape true %}
 {% macro num(x) %}{{ "%g" | format(x) }}{% endmacro %}
+{# A GPA with its scheme's decimals; None is N/A (no GPA credits) #}
+{% macro gpa(x, decimals) %}{% if x is none %}N/A{% else %}{{ ("%." ~ decimals ~ "f") | format(x) }}{% endif %}{% endmacro %}
+{# Why a printed attempt counts in no SGPA (transcript.student_record) #}
+{% macro mark(c) %}{% if c.mark == "REPLACED" %} (replaced){% elif c.mark == "NOT_IN_SGPA" %} (not in SGPA){% endif %}{% endmacro %}
 <html>
 <head>
     <meta charset="utf-8">
@@ -39,7 +43,7 @@
         <tr><th style="width: 18%">COURSE CODE</th><th>COURSE NAME</th>
             <th style="width: 10%">GRADE</th><th style="width: 9%">COURSE<br>CREDIT</th></tr>
         {% for c in courses %}
-        <tr><td>{{ c.code | upper }}</td><td class="left">{{ c.title }}{% if c.starred %}*{% endif %}</td>
+        <tr><td>{{ c.code | upper }}</td><td class="left">{{ c.title }}{% if c.starred %}*{% endif %}{{ mark(c) }}</td>
             <td>{{ c.grade }}</td><td>{{ num(c.credit) }}</td></tr>
         {% endfor %}
         <tr><td colspan="3" class="right">REGISTERED CREDITS:</td><td>{{ num(creg) }}</td></tr>
@@ -49,12 +53,13 @@
 
     <table>
         <tr><th colspan="3">CURRENT SEMESTER PERFORMANCE</th>
-            <th colspan="3">CUMULATIVE PERFORMANCE</th></tr>
+            <th colspan="4">CUMULATIVE PERFORMANCE</th></tr>
         <tr><th>EARNED CREDITS</th><th>EARNED GRADE POINT</th><th>SGPA</th>
-            <th>EARNED CREDITS</th><th>EARNED GRADE POINTS</th><th>CGPA</th></tr>
-        <tr><td>{{ num(ec) }}</td><td>{{ num(pts) }}</td><td>{{ "%.2f" | format(sgpa) }}</td>
-            <td>{{ num(cec) }}</td><td>{{ num(cum_pts) }}</td><td>{{ "%.2f" | format(cgpa) }}</td></tr>
+            <th>REGISTERED CREDITS</th><th>EARNED CREDITS</th><th>EARNED GRADE POINTS</th><th>CGPA</th></tr>
+        <tr><td>{{ num(ec) }}</td><td>{{ num(pts) }}</td><td>{{ gpa(sgpa, decimals) }}</td>
+            <td>{{ num(cum_creg) }}</td><td>{{ num(cec) }}</td><td>{{ num(cum_pts) }}</td><td>{{ gpa(cgpa, decimals) }}</td></tr>
     </table>
+    {% if backlogs %}<p>BACKLOGS : {{ backlogs | join(", ") | upper }}</p>{% endif %}
 </body>
 </html>
 {% endautoescape %}
