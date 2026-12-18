@@ -13,7 +13,7 @@ import os
 import time
 import uuid
 from quart import Blueprint, request, current_app as APP
-from datetime import datetime as DT
+from datetime import datetime as DT, timedelta, timezone
 import logging
 import requests
 import validation_checks as VAL
@@ -54,11 +54,27 @@ def _class_types():
     return {e["id"] for e in C.static_data_json()["ClassTypes"]}
 
 
-def _class_date(text, co_id):
+def _uploader_today(tz_offset):
+    """Today where the uploader is, from their browser's UTC offset in minutes
+    (JavaScript's getTimezoneOffset: UTC minus local time); the server's today
+    when not given. The server's clock may be on another time zone (UTC in
+    the Docker image), so it cannot tell the uploader's day by itself."""
+    if not tz_offset:
+        return DT.now().date()
+    try:
+        minutes = int(tz_offset)
+    except ValueError:
+        raise C.AcadStackException("Invalid time zone offset.")
+    # Time zones run from UTC-12:00 to UTC+14:00
+    if not -14 * 60 <= minutes <= 12 * 60:
+        raise C.AcadStackException("Invalid time zone offset.")
+    return (DT.now(timezone.utc) - timedelta(minutes=minutes)).date()
+
+
+def _class_date(text, co_id, today):
     """The date of the class an upload marks, from the YYYY-MM-DD text: today
     when blank, else a day of the offering's session that is not after today.
     Raises AcadStackException."""
-    today = DT.now().date()
     if not text:
         return today
     try:
@@ -172,13 +188,15 @@ def _process_upload(upload_id):
             # existing mark was kept
             result = {"photos": shots,
                       "present": listed(s for s in students
-                                        if marks[s["enrollment_id"]] == "P"),
+                                        if marks.get(s["enrollment_id"]) == "P"),
                       "absent": listed(s for s in students
-                                       if marks[s["enrollment_id"]] == "A"),
+                                       if marks.get(s["enrollment_id"]) == "A"),
                       "other_mark": [{"roll_no": s["roll_no"], "name": s["name"],
                                       "attend": marks[s["enrollment_id"]]}
                                      for s in students
-                                     if marks[s["enrollment_id"]] not in ("P", "A")],
+                                     if marks.get(s["enrollment_id"], "P") not in ("P", "A")],
+                      "enrolled_after_class": listed(s for s in students
+                                                     if s["enrollment_id"] not in marks),
                       "no_registered_photo": listed(no_photo)}
             if not _set_upload_status(upload_id, "PROCESSING", "DONE",
                                       error=None, result=json.dumps(result)):
@@ -207,11 +225,17 @@ def _record_attendance(upload, enrollment_ids, found):
     L, on leave), as a student may be missed by the camera. Inserting with ON
     CONFLICT makes this safe against concurrent uploads for the same class;
     inserting in enrollment order makes them lock the rows in the same order,
-    so they cannot deadlock. Returns the students' marks as recorded."""
-    SA = DB.StudentAttendance
+    so they cannot deadlock. A student not found who enrolled after the
+    class (as an upload may be made later) gets no mark. Returns the
+    students' marks as recorded."""
+    SA, CE = DB.StudentAttendance, DB.CourseEnrollment
     now = DT.now()
+    enrolled_later = {eid for (eid,) in CE.select(CE.id).where(
+        CE.id.in_(enrollment_ids) & (DB.ORM.fn.DATE(CE.ins_ts) > upload.attend_dt)).tuples()}
     for eid in sorted(enrollment_ids):
         present = eid in found
+        if not present and eid in enrolled_later:
+            continue
         query = SA.insert(enrollment=eid, attend_dt=upload.attend_dt,
                           class_type=upload.class_type, attend="P" if present else "A",
                           txn_login_id=upload.txn_login_id, ins_ts=now, upd_ts=now)
@@ -296,7 +320,8 @@ async def mark_attendance():
 
         # Raises exception when change not allowed
         VAL.validate_coff_status(co)
-        attend_dt = _class_date(form.get('attend_dt'), co)
+        attend_dt = _class_date(form.get('attend_dt'), co,
+                                _uploader_today(form.get('tz_offset')))
         saved = []
         for ph in photos:
             f_nm = "ATTEND_{0}.jpg".format(uuid.uuid4())

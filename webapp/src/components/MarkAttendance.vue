@@ -159,6 +159,12 @@ On a phone, the shots can be taken with the camera from this page.
                   <div class="small" v-for="s in u.result.other_mark" :key="s.roll_no">
                     {{ s.roll_no }} {{ s.name }} ({{ labelFor(AttendCodes, s.attend) }})</div>
                 </div>
+                <div v-if="u.result.enrolled_after_class && u.result.enrolled_after_class.length"
+                  class="mb-2">
+                  <b>Not marked (not found, and enrolled after the class):</b>
+                  <div class="small" v-for="s in u.result.enrolled_after_class" :key="s.roll_no">
+                    {{ s.roll_no }} {{ s.name }}</div>
+                </div>
                 <div v-if="u.result.no_registered_photo.length">
                   <b>Not marked (no registered photo):</b>
                   <div class="small" v-for="s in u.result.no_registered_photo" :key="s.roll_no">
@@ -257,7 +263,16 @@ export default {
     fmtSize(bytes) {
       return (bytes / (1024 * 1024)).toFixed(1) + " MB";
     },
+    /** A page left open past midnight moves on to the new day, and so does
+     * the class date if it was left at the old day's default. */
+    refreshToday() {
+      const t = localToday();
+      if (t == this.today) return;
+      if (this.attend_dt == this.today) this.attend_dt = t;
+      this.today = t;
+    },
     async addFiles(e) {
+      this.refreshToday();
       const files = Array.from(e.target.files || []);
       // Lets the same file be picked again after it is removed
       e.target.value = "";
@@ -292,6 +307,7 @@ export default {
     },
     async save() {
       let vm = this;
+      vm.refreshToday();
       if (!confirm(`Upload ${vm.shots.length} shot(s) to mark the attendance of the class on ${vm.attend_dt}?`)) {
         vm.setStatusMessage("User canceled action!");
         return;
@@ -300,6 +316,8 @@ export default {
       formData.append("course_offering", vm.co_id);
       formData.append("class_type", vm.class_type);
       formData.append("attend_dt", vm.attend_dt);
+      // The server's clock may be on another time zone than the uploader
+      formData.append("tz_offset", new Date().getTimezoneOffset());
       vm.shots.forEach(s => formData.append("group_photos", s.blob, s.name));
 
       vm.uploading = true;

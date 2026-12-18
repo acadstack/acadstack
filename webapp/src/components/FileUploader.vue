@@ -33,7 +33,10 @@ export default {
   emits: ["fu-file-uploaded", "fu-file-upload-error",
     "fu-file-reset", "fu-file-selected"],
   data: function() {
-    return { data_file: "", file_name: "", save_label: "Upload" };
+    // selection counts the files picked, so that a file still being
+    // prepared when another is picked is dropped
+    return { data_file: "", file_name: "", save_label: "Upload", selection: 0,
+             preparing: false };
   },
   async created() {
     if (this.save_button_label != undefined) {
@@ -45,6 +48,10 @@ export default {
       let vm = this;
       if (!vm.destination) {
         console.debug("No upload destination specified. Ignoring save.");
+        return;
+      }
+      if (vm.preparing) {
+        vm.setStatusMessage("Please wait: the file is still being prepared.", 'error');
         return;
       }
       if (vm.data_file == "" || vm.file_name == "") {
@@ -89,6 +96,8 @@ export default {
         });
     },
     reset() {
+      this.selection++;
+      this.preparing = false;
       this.data_file = ""
       this.file_name = ""
       this.$emit("fu-file-reset");
@@ -98,13 +107,21 @@ export default {
       let files = e.target.files || e.dataTransfer.files;
       let errMsg = undefined;
       let file = files[0];
+      const selection = ++this.selection;
+      // Until the new file is ready, the earlier one must not be uploaded
+      this.data_file = "";
+      this.file_name = "";
+      this.preparing = false;
       if (file && this.prepare_file) {
+        this.preparing = true;
         try {
           file = await this.prepare_file(file);
         } catch (err) {
           console.log(err);
           errMsg = "Could not read the selected file.";
         }
+        if (selection != this.selection) return;
+        this.preparing = false;
       }
       if (!files.length) {
         errMsg = "No file selected!";

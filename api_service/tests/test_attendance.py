@@ -7,7 +7,7 @@ looks wrong; flip them when fixing it.
 
 import json
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 
 import numpy as np
@@ -48,12 +48,14 @@ def jpeg(name="p.jpg"):
     return FileStorage(BytesIO(b"\xff\xd8jpeg"), filename=name, content_type="image/jpeg")
 
 
-async def post_photos(client, co_id, names=("p.jpg",), class_type="L", attend_dt=None):
+async def post_photos(client, co_id, names=("p.jpg",), class_type="L", attend_dt=None,
+                      tz_offset=None):
     # The test client sends one file per field, so the multipart body that
     # repeats group_photos is built here.
     boundary, body = encode_multipart(MultiDict(
         [("course_offering", str(co_id)), ("class_type", class_type)]
         + ([("attend_dt", attend_dt)] if attend_dt is not None else [])
+        + ([("tz_offset", str(tz_offset))] if tz_offset is not None else [])
         + [("group_photos", jpeg(n)) for n in names]))
     res = await client.post("/acadstack/mark_attendance", data=body, headers={
         "Content-Type": f"multipart/form-data; boundary={boundary}"})
@@ -164,6 +166,27 @@ async def test_class_date_after_the_session_end_is_refused(client, auth, setup, 
                             f"from {days_ago(10)} to {days_ago(3)}.")
 
 
+async def test_today_is_the_uploaders_day_not_the_servers(client, auth, setup, queued):
+    # At UTC+14 the uploader's day is ahead of a server on UTC or India time
+    # for most of the day; that day is today, and needs no session dates.
+    their_today = (datetime.now(timezone.utc) + timedelta(hours=14)).date()
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=their_today.isoformat(),
+                             tz_offset=-14 * 60)
+    assert body["status"] == "OK", body
+    assert M.AttendanceUpload.get().attend_dt == their_today
+    body = await post_photos(client, setup["co"].id, tz_offset=-14 * 60,
+                             attend_dt=(their_today + timedelta(days=1)).isoformat())
+    assert body["body"] == "The class date cannot be in the future."
+
+
+@pytest.mark.parametrize("tz_offset", ["abc", "-900", "780"])
+async def test_invalid_time_zone_offset_is_refused(client, auth, setup, queued, tz_offset):
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, tz_offset=tz_offset)
+    assert body == {"status": "ERROR", "body": "Invalid time zone offset."}
+
+
 async def test_earlier_class_date_needs_the_session_dates(client, auth, setup, queued):
     await auth.login("ins")
     body = await post_photos(client, setup["co"].id, attend_dt=days_ago(1))
@@ -236,6 +259,28 @@ async def test_present_if_found_in_any_shot(app, setup, monkeypatch):
     assert result["no_registered_photo"] == []
     # The uploader made the records
     assert {a.txn_login_id for a in M.StudentAttendance.select()} == {"ins"}
+
+
+async def test_student_enrolled_after_the_class_is_not_marked_absent(app, setup, monkeypatch):
+    register_faces(setup["s1"], setup["s2"])
+    s3 = make_user("s3", role="STU", org_id="2024CSB1003")
+    ce3 = enrol(s3, setup["co"])
+    register_faces(s3)
+    # The shots of a class held before s2 and s3 enrolled, uploaded later
+    class_day = date.today() - timedelta(days=3)
+    M.CourseEnrollment.update(ins_ts=datetime.now() - timedelta(days=5)).where(
+        M.CourseEnrollment.id == setup["ce1"].id).execute()
+    up = make_upload(setup["co"])
+    M.AttendanceUpload.update(attend_dt=class_day).where(M.AttendanceUpload.id == up.id).execute()
+    # s3 was there all the same (e.g. on the waiting list): found means present
+    stub_shots(monkeypatch, {"a.jpg": {ce3.id}})
+    await process(app, up.id)
+    assert marks() == {(setup["ce1"].id, class_day, "L"): "A", (ce3.id, class_day, "L"): "P"}
+    result = json.loads(M.AttendanceUpload.get_by_id(up.id).result)
+    assert [s["roll_no"] for s in result["present"]] == ["2024CSB1003"]
+    assert [s["roll_no"] for s in result["absent"]] == ["2024CSB1001"]
+    assert result["enrolled_after_class"] == [{"roll_no": "2024CSB1002", "name": "S2 User"}]
+    assert result["other_mark"] == []
 
 
 async def test_student_without_registered_face_is_listed_not_marked(app, setup, monkeypatch):
