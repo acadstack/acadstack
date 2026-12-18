@@ -386,7 +386,7 @@ export default {
                     else if (this.savedKeys.includes(k)) eventDates[k] = "";
                 }
             }
-            return { session: this.acad_dates.session, eventDates,
+            return { session: this.acad_dates.session, eventDates, create: this.isCreate,
                 kind: this.acad_dates.kind, not_held: this.acad_dates.not_held };
         },
         // Loads the session being opened. A session that can't be loaded sends the user back to the list.
