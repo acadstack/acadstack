@@ -116,11 +116,7 @@ export default {
       if (sessionStorage.couCourse) {
         this.course = JSON.parse(sessionStorage.couCourse);
       }
-      if (sessionStorage.myCourS) {
-        this.results = JSON.parse(sessionStorage.myCourS);
-      } else {
-        this.results = { courses: [], has_next: false };
-      }
+      this.results = { courses: [], has_next: false };
     }
     else{
       this.find(false);
@@ -174,9 +170,6 @@ export default {
         .then(function(res) {
           if (res.data.status == "OK") {
             vm.results = res.data.body;
-            if(vm.$router.currentRoute.name=='cour.find'){
-              sessionStorage.myCourS = JSON.stringify(vm.results);
-            }
           } else {
             vm.setStatusMessage(res.data.body);
           }
@@ -190,7 +183,6 @@ export default {
     reset() {
       this.results = { courses: [], has_next: false };
       this.course = { pg_no: 1 };
-      sessionStorage.removeItem("myCourS");
       sessionStorage.removeItem("couCourse");
     },
     onAction(act) {

@@ -13,6 +13,7 @@
         v-on:fu-file-reset="file_reset"
         v-on:fu-file-uploaded="fileUploaded"
         @fu-file-selected="photoSelected"
+        :prepare_file="shrinkPhoto"
         max_file_size_mb="1"/>
       </div>
       <div class="col-md-6">
@@ -35,6 +36,7 @@
 
 <script>
 import FileUploader from "./FileUploader.vue";
+import { compress } from "../imageCompress.js";
 export default {
   name: "KnownFaceUpload",
   components: {
@@ -49,6 +51,13 @@ export default {
       (b)=>{ vm.photo = b}, vm.setStatusMessage)
   },
   methods: {
+    /**
+     * A phone photo (3-6 MB) is scaled to a 1600 px long edge, which keeps
+     * plenty of detail of the one face and fits the 1 MB limit.
+     */
+    shrinkPhoto(file) {
+      return compress(file, { maxEdge: 1600, quality: 0.85 });
+    },
     file_reset() {
       console.log("File uploaded reset.");
     },

@@ -77,17 +77,7 @@ export default {
   };
   },
   mounted: function() {
-    if(this.$route.name=='    ') {
-      if (sessionStorage.GenerateCoursestustrength) {
-        let dd = JSON.parse(sessionStorage.GenerateCoursestustrength);
-        this.stustrength = dd.stustrength;
-        this.search_crit = dd.search_crit;
-      } else {
-        this.reset();
-      }
-    } else {
-      this.reset();
-    }
+    this.reset();
   },
   methods: {
     search() {
@@ -98,10 +88,6 @@ export default {
         .then(function(res) {
           if (res.data.status == "OK") {
             vm.stustrength = res.data.body.data;
-            if(vm.$router.currentRoute.name=='stu.strength') {
-              let dd = {stustrength: vm.stustrength, search_crit: vm.search_crit};
-              sessionStorage.GenerateCoursestustrength = JSON.stringify(dd);
-            }
             vm.setStatusMessage("Found "+vm.stustrength.length+" records");
           } else {
             vm.setStatusMessage(res.data.body);
@@ -113,7 +99,6 @@ export default {
         });
     },
     reset() {
-      sessionStorage.GenerateCoursestustrength = undefined;
       this.search_crit = {
         report_name: "GenerateCoursestustrength",
         course_code: "-",

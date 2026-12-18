@@ -208,8 +208,8 @@ export default {
     reset() {
       this.results = { users: [], has_next: false };
       this.user = { pg_no: 1 };
-      sessionStorage.myUserS = undefined;
-      sessionStorage.user = undefined;
+      sessionStorage.removeItem("myUserS");
+      sessionStorage.removeItem("user");
     }
   }
 };

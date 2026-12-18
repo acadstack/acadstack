@@ -123,17 +123,7 @@ export default {
     }
   },
   mounted: function() {
-    if(this.$route.name=='semester.grade') {
-      if (sessionStorage.CCRData) {
-        let dd = JSON.parse(sessionStorage.CCRData);
-        this.sem_grades = dd.sem_grades;
-        this.search_crit = dd.search_crit;
-      } else {
-        this.reset();
-      }
-    } else {
-      this.reset();
-    }
+    this.reset();
   },
   methods: {
     /** An SGPA or CGPA; null is N/A (no GPA credits). */
@@ -149,10 +139,6 @@ export default {
         .then(function (res) {
           if (res.data.status == "OK") {
             vm.sem_grades = res.data.body;
-            if(vm.$router.currentRoute.name=='semester.grade') {
-              let dd = {sem_grades: vm.sem_grades, search_crit: vm.search_crit};
-              sessionStorage.CCRData = JSON.stringify(dd);
-            }
           } else {
             vm.setStatusMessage(res.data.body);
           }

@@ -54,6 +54,35 @@ def _class_types():
     return {e["id"] for e in C.static_data_json()["ClassTypes"]}
 
 
+def _class_date(text, co_id):
+    """The date of the class an upload marks, from the YYYY-MM-DD text: today
+    when blank, else a day of the offering's session that is not after today.
+    Raises AcadStackException."""
+    today = DT.now().date()
+    if not text:
+        return today
+    try:
+        day = DT.strptime(text, "%Y-%m-%d").date()
+    except ValueError:
+        raise C.AcadStackException("Please give the class date as YYYY-MM-DD.")
+    if day > today:
+        raise C.AcadStackException("The class date cannot be in the future.")
+    if day == today:
+        return day
+    acad_session = DB.CourseOffering.get_by_id(co_id).acad_session
+    AC = DB.AcademicCalendar
+    dates = {r.event_code: r.event_value for r in AC.select().where(
+        (AC.acad_session == acad_session) & (AC.event_code << ["SESSION_S", "SESSION_E"]))}
+    start, end = dates.get("SESSION_S"), dates.get("SESSION_E")
+    if not (start and end):
+        raise C.AcadStackException(f"The start and end dates of session {acad_session} "
+                                   "are not set, so attendance can be marked only for today.")
+    if not start <= day.isoformat() <= end:
+        raise C.AcadStackException(f"The class date must be within session {acad_session}, "
+                                   f"from {start} to {end}.")
+    return day
+
+
 # ---- Processing an upload ----
 #
 # An upload is all the shots of one class. A student is present when found in
@@ -267,6 +296,7 @@ async def mark_attendance():
 
         # Raises exception when change not allowed
         VAL.validate_coff_status(co)
+        attend_dt = _class_date(form.get('attend_dt'), co)
         saved = []
         for ph in photos:
             f_nm = "ATTEND_{0}.jpg".format(uuid.uuid4())
@@ -274,7 +304,7 @@ async def mark_attendance():
             saved.append((f_nm, os.path.basename(ph.filename or f_nm)[:200]))
 
         with DB.db.atomic():
-            upload = DB.AttendanceUpload(offering=co, attend_dt=DT.now(),
+            upload = DB.AttendanceUpload(offering=co, attend_dt=attend_dt,
                                          class_type=class_type, status="PENDING")
             apiVC.save_entity(upload)
             for f_nm, original_name in saved:

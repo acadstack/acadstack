@@ -172,17 +172,7 @@ export default {
     };
   },
   mounted: function() {
-    if(this.$route.name=='credits.check') {
-      if (sessionStorage.CCRData) {
-        let dd = JSON.parse(sessionStorage.CCRData);
-        this.credits = dd.credits;
-        this.search_crit = dd.search_crit;
-      } else {
-        this.reset();
-      }
-    } else {
-      this.reset();
-    }
+    this.reset();
   },
   methods: {
     is_credit_valid() {
@@ -209,10 +199,6 @@ export default {
         .then(function (res) {
           if (res.data.status == "OK") {
             vm.credits = res.data.body.data;
-            if(vm.$router.currentRoute.name=='credits.check') {
-              let dd = {credits: vm.credits, search_crit: vm.search_crit};
-              sessionStorage.CCRData = JSON.stringify(dd);
-            }
             vm.setStatusMessage("Found "+vm.credits.length+" records");
           } else {
             vm.setStatusMessage(res.data.body);
@@ -239,7 +225,6 @@ export default {
         });
     },  
     reset() {
-      sessionStorage.CCRData = undefined;
       this.credits = [];
       this.search_crit = {
         report_name: "CAT_CREDITS_CHECK",

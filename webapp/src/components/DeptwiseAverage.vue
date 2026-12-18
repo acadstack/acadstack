@@ -86,10 +86,6 @@ export default {
                 .then(function(res) {
                 if (res.data.status == "OK") {
                     vm.deptwiseavg = res.data.body.data;
-                    if(vm.$router.currentRoute.name=='dept.wiseavg') {
-                    let dd = {deptwiseavg: vm.deptwiseavg, form: vm.form};
-                    sessionStorage.GenerateCourseEnrolments = JSON.stringify(dd);
-                    }
                     vm.setStatusMessage("Found "+vm.deptwiseavg.length+" records");
                 } else {
                     vm.setStatusMessage(res.data.body);

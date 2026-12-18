@@ -90,10 +90,6 @@ export default {
                 .then(function(res) {
                 if (res.data.status == "OK") {
                     vm.coursewisefacscore = res.data.body.data;
-                    if(vm.$router.currentRoute.name=='coursewise.facultyscore') {
-                    let dd = {coursewisefacscore: vm.coursewisefacscore, form: vm.form};
-                    sessionStorage.GenerateCourseEnrolments = JSON.stringify(dd);
-                    }
                     vm.setStatusMessage("Found "+vm.coursewisefacscore.length+" records");
                 } else {
                     vm.setStatusMessage(res.data.body);

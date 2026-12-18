@@ -162,9 +162,10 @@ Attendance is taken from photos of the class. AcadStack finds the faces of your 
 
 1. Open *Courses → Mark Attendance*. On a phone you can take the shots from this page.
 2. Choose the **Course**. The list shows your offerings that are running.
-3. Choose the **Class**: **Lecture**, **Tutorial** or **Lab**. Each has its own attendance, so a lecture and a lab on the same day are two classes.
-4. Add the shots. **Take photo** opens the camera on a phone; take one shot each time and press it again for the next. **Choose photos** picks photos already on the device. Each shot shows as a small picture; press **✕** to drop one. Stand closer to the back rows rather than zooming out, so that every face is clear.
-5. Press **Upload** and confirm.
+3. Check the **Date of class**. It is today unless you change it: to upload shots later, choose the day the class was held. It must be a day of the offering's session, and not a later day than today. A day other than today needs the session's start and end dates in the academic calendar.
+4. Choose the **Class**: **Lecture**, **Tutorial** or **Lab**. Each has its own attendance, so a lecture and a lab on the same day are two classes.
+5. Add the shots. **Take photo** opens the camera on a phone; take one shot each time and press it again for the next. **Choose photos** picks photos already on the device. Each shot shows as a small picture; press **✕** to drop one. Stand closer to the back rows rather than zooming out, so that every face is clear.
+6. Press **Upload** and confirm.
 
 ![Taking attendance from a photo](../images/user_guide/faculty-mark-attendance.png)
 
@@ -175,7 +176,7 @@ AcadStack answers "Saved 3 photos for processing." The photos are processed in t
 - **Done**: press **Details** to see, for each shot, the faces found and how many were recognised, then the students marked absent, those not found whose existing mark was kept (such as **L**, on leave), and those left out for having no profile photo. The counts are of the class's marks as recorded, so a student found by an earlier upload for the same class counts as present. Faces that were not recognised are people who are not enrolled, students without a profile photo, or faces too small or unclear in that shot.
 - **Failed**: no attendance was recorded from any of the shots, and the reason is shown, for example "Could not process photo 'IMG_0412.jpg': the face recognition service could not be reached." Press **Retry** to process the same photos again; you do not need to take them again.
 
-Students recognised in any shot are marked **P** (present) for today and that class. The other enrolled students who have a profile photo are marked **A** (absent), unless they already have a mark for the class: photos never change an existing mark to absent, so a student marked **L** (on leave) stays on leave, and a second upload for the same class can only add students who were missed.
+Students recognised in any shot are marked **P** (present) for the date and class of the upload. The other enrolled students who have a profile photo are marked **A** (absent), unless they already have a mark for the class: photos never change an existing mark to absent, so a student marked **L** (on leave) stays on leave, and a second upload for the same class can only add students who were missed.
 
 Only the coordinator of the course can take attendance. Otherwise AcadStack says "Insufficient privileges. Only the course coordinator can upload attendance."
 

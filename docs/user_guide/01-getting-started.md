@@ -89,7 +89,7 @@ Open *Users → Profile Photo*. The photo is used for photo-based attendance, so
 The photo must be:
 
 - a real **.jpg** image (renaming another file to .jpg does not work),
-- under 1 MB,
+- of any size: a large photo, such as one from a phone, is made smaller on your device before it is sent,
 - of **one face only**. AcadStack tells you if the photo shows no face or more than one.
 
 The new photo replaces the old one on the page. **Photo not found!** at the top just means you have not uploaded one yet.

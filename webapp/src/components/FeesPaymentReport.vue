@@ -108,17 +108,7 @@ export default {
     };
   },
   async mounted() {
-    if(this.$route.name=='fees.report') {
-      if (sessionStorage.PaymentData) {
-        let dd = JSON.parse(sessionStorage.PaymentData);
-        this.payments = dd.payments;
-        this.search_crit = dd.search_crit;
-      } else {
-        this.reset();
-      }
-    } else {
-      this.reset();
-    }
+    this.reset();
   },
   methods: {
     txnEntry(t) {
@@ -132,10 +122,6 @@ export default {
         .then(function (res) {
           if (res.data.status == "OK") {
             vm.payments = res.data.body.data;
-            if(vm.$router.currentRoute.name=='fees.report') {
-              let dd = {payments: vm.payments, search_crit: vm.search_crit};
-              sessionStorage.PaymentData = JSON.stringify(dd);
-            }
             vm.setStatusMessage("Found "+vm.payments.length+" records");
           } else {
             vm.setStatusMessage(res.data.body);
@@ -147,7 +133,6 @@ export default {
         });
     },
     reset() {
-      sessionStorage.PaymentData = undefined;
       this.payments = [];
       this.search_crit = {
         acad_session: "",

@@ -7,7 +7,7 @@ looks wrong; flip them when fixing it.
 
 import json
 import os
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
 
 import numpy as np
@@ -21,7 +21,7 @@ from werkzeug.test import encode_multipart
 import api_attendance as apiAT
 import api_common as apiVC
 import models as M
-from conftest import enrol, make_offering, make_user
+from conftest import enrol, make_offering, make_user, set_event_window
 
 SESSION = "2026-I"
 
@@ -48,11 +48,12 @@ def jpeg(name="p.jpg"):
     return FileStorage(BytesIO(b"\xff\xd8jpeg"), filename=name, content_type="image/jpeg")
 
 
-async def post_photos(client, co_id, names=("p.jpg",), class_type="L"):
+async def post_photos(client, co_id, names=("p.jpg",), class_type="L", attend_dt=None):
     # The test client sends one file per field, so the multipart body that
     # repeats group_photos is built here.
     boundary, body = encode_multipart(MultiDict(
         [("course_offering", str(co_id)), ("class_type", class_type)]
+        + ([("attend_dt", attend_dt)] if attend_dt is not None else [])
         + [("group_photos", jpeg(n)) for n in names]))
     res = await client.post("/acadstack/mark_attendance", data=body, headers={
         "Content-Type": f"multipart/form-data; boundary={boundary}"})
@@ -115,6 +116,60 @@ async def test_faculty_cannot_upload_for_finished_offering(client, auth, setup, 
 async def test_student_cannot_upload(client, auth, setup, queued):
     await auth.login("s1")
     assert (await post_photos(client, setup["co"].id))["status"] == "ERROR"
+
+
+def days_ago(n):
+    return (date.today() - timedelta(days=n)).isoformat()
+
+
+async def test_shots_can_be_uploaded_later_for_an_earlier_class(client, auth, setup, queued):
+    set_event_window(SESSION, "SESSION")  # from 5 days ago to 5 days ahead
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=days_ago(2))
+    assert body["status"] == "OK", body
+    assert M.AttendanceUpload.get().attend_dt == date.today() - timedelta(days=2)
+
+
+async def test_today_needs_no_session_dates(client, auth, setup, queued):
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=date.today().isoformat())
+    assert body["status"] == "OK", body
+    assert M.AttendanceUpload.get().attend_dt == date.today()
+
+
+@pytest.mark.parametrize("attend_dt, error", [
+    (days_ago(-1), "The class date cannot be in the future."),
+    (days_ago(6), "The class date must be within session 2026-I, from "),
+    ("yesterday", "Please give the class date as YYYY-MM-DD."),
+])
+async def test_class_date_outside_the_session_or_ahead_is_refused(
+        client, auth, setup, queued, attend_dt, error):
+    set_event_window(SESSION, "SESSION")
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=attend_dt)
+    assert body["status"] == "ERROR"
+    assert body["body"].startswith(error)
+    assert M.AttendanceUpload.select().count() == 0
+    assert queued == []
+
+
+async def test_class_date_after_the_session_end_is_refused(client, auth, setup, queued):
+    for code, days in (("SESSION_S", 10), ("SESSION_E", 3)):
+        M.AcademicCalendar.create(acad_session=SESSION, event_code=code,
+                                  event_value=days_ago(days))
+    await auth.login("ins")
+    assert (await post_photos(client, setup["co"].id, attend_dt=days_ago(3)))["status"] == "OK"
+    body = await post_photos(client, setup["co"].id, attend_dt=days_ago(2))
+    assert body["body"] == (f"The class date must be within session 2026-I, "
+                            f"from {days_ago(10)} to {days_ago(3)}.")
+
+
+async def test_earlier_class_date_needs_the_session_dates(client, auth, setup, queued):
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=days_ago(1))
+    assert body == {"status": "ERROR", "body": "The start and end dates of session 2026-I "
+                    "are not set, so attendance can be marked only for today."}
+    assert M.AttendanceUpload.select().count() == 0
 
 
 # ---- processing an upload ----

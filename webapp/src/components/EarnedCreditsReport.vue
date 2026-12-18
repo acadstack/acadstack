@@ -146,17 +146,7 @@ export default {
     };
   },
   mounted: function() {
-    if(this.$route.name=='credits.earned') {
-      if (sessionStorage.CredEarnedData) {
-        let dd = JSON.parse(sessionStorage.CredEarnedData);
-        this.credits = dd.credits;
-        this.search_crit = dd.search_crit;
-      } else {
-        this.reset();
-      }
-    } else {
-      this.reset();
-    }
+    this.reset();
   },
   methods: {
     search() {
@@ -167,10 +157,6 @@ export default {
         .then(function(res) {
           if (res.data.status == "OK") {
             vm.credits = res.data.body.data;
-            if(vm.$router.currentRoute.name=='credits.earned') {
-              let dd = {credits: vm.credits, search_crit: vm.search_crit};
-              sessionStorage.CredEarnedData = JSON.stringify(dd);
-            }
             vm.setStatusMessage("Found "+vm.credits.length+" records");
           } else {
             vm.setStatusMessage(res.data.body);
@@ -197,7 +183,6 @@ export default {
         });
     },
     reset() {
-      sessionStorage.CredEarnedData = undefined;
       this.search_crit = {
         report_name: "EARNED_CREDITS",
         degree: "",

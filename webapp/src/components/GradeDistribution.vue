@@ -76,17 +76,7 @@ export default {
   };
   },
   mounted: function() {
-    if(this.$route.name=='grade.distribution') {
-      if (sessionStorage.GradeDistribution) {
-        let dd = JSON.parse(sessionStorage.GradeDistribution);
-        this.enrolments = dd.enrolments;
-        this.search_crit = dd.search_crit;
-      } else {
-        this.reset();
-      }
-    } else {
-      this.reset();
-    }
+    this.reset();
   },
   methods: {
     search() {
@@ -97,10 +87,6 @@ export default {
         .then(function(res) {
           if (res.data.status == "OK") {
             vm.enrolments = res.data.body.data;
-            if(vm.$router.currentRoute.name=='grade.distribution') {
-              let dd = {enrolments: vm.enrolments, search_crit: vm.search_crit};
-              sessionStorage.GradeDistribution = JSON.stringify(dd);
-            }
             vm.setStatusMessage("Found "+vm.enrolments.length+" records");
           } else {
             vm.setStatusMessage(res.data.body);
@@ -112,7 +98,6 @@ export default {
         });
     },
     reset() {
-      sessionStorage.GradeDistribution = undefined;
       this.search_crit = {
         report_name: "GenerateGradeDistribution",
         degree: "",       
