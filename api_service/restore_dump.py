@@ -20,10 +20,12 @@ left holding the dump just as it was loaded, in ``public``.
 
 The script will not drop data without telling you. It stops if a legacy
 table with rows no longer exists, if a dropped column holds values, or if a
-new NOT NULL column has no default. Handle a new column in ``FILL`` (and, if
-its values come from a dropped column, name that column in ``CARRIED``), and
-anything bigger with code here. A type change or a new constraint that the
-old data breaks makes the copy fail as well.
+new NOT NULL column has no default. It also stops if a grade of the
+grading_schemes setting has old flags that no grade category matches, since
+converting it would change how the grade counts in the GPAs. Handle a new
+column in ``FILL`` (and, if its values come from a dropped column, name that
+column in ``CARRIED``), and anything bigger with code here. A type change or
+a new constraint that the old data breaks makes the copy fail as well.
 
 Only the database is restored. Uploaded files live on disk, not in the dump.
 ``psql`` must be installed where the script runs, and the database must
@@ -186,35 +188,59 @@ def copy_legacy_data() -> list[tuple]:
     return report
 
 
-def _old_grade_to_category(grade: dict) -> dict:
+def _old_grade_to_category(grade: dict) -> dict | None:
     """A grade of the grading_schemes setting with the old flags, as a grade
-    with a category. A grade had points exactly when it counted in the GPAs,
-    so points and earns_credit decide the category."""
-    if grade["points"] is not None:
-        category = "PASS" if grade["earns_credit"] else "FAIL"
+    with a category; None if no category has the same effect on the GPAs.
+    For example, a grade with points that earned credit but was not in_cgpa
+    kept its credits in the CGPA without its points, and one without points
+    that earned credit but was not credit_without_gpa did the same."""
+    graded, earns = grade["points"] is not None, grade["earns_credit"]
+    without_gpa = grade["credit_without_gpa"] or grade["excluded_from_gpa"]
+    if graded and not without_gpa and grade["in_cgpa"] == earns:
+        category = "PASS" if earns else "FAIL"
+    elif not graded and not grade["in_cgpa"] and (grade["credit_without_gpa"] or not earns):
+        # A grade without points stays out of the GPAs, whichever of the two
+        # flags it has.
+        category = "CREDIT_NO_GPA" if earns else "EXCLUDED"
     else:
-        category = "CREDIT_NO_GPA" if grade["earns_credit"] else "EXCLUDED"
+        return None
     return {"grade": grade["grade"], "points": grade["points"], "category": category,
             "allowed_for_audit": grade["allowed_for_audit"]}
 
 
-def _convert_scheme(scheme: dict) -> dict:
+def _convert_scheme(scheme: dict, problems: list[str]) -> dict:
     """A grading scheme as an older version stored it, in the current shape:
     its grades get a category if they have the old flags, and the scheme gets
-    the default value of each policy setting it lacks."""
+    the default value of each policy setting it lacks. A grade whose flags
+    match no category is added to problems and left as None."""
+    grades = []
+    for g in scheme["grades"]:
+        if _OLD_GRADE_FLAGS <= g.keys():
+            converted = _old_grade_to_category(g)
+            if converted is None:
+                flags = ", ".join(f"{f}={g[f]}" for f in sorted(_OLD_GRADE_FLAGS))
+                problems.append(f"{scheme['name']}, grade {g['grade']}: points={g['points']}, {flags}")
+            g = converted
+        grades.append(g)
     return {**{k: copy.deepcopy(v) for k, v in settings.DEFAULT_POLICY.items()}, **scheme,
-            "grades": [_old_grade_to_category(g) if _OLD_GRADE_FLAGS <= g.keys() else g
-                       for g in scheme["grades"]]}
+            "grades": grades}
 
 
 def convert_grading_schemes():
     """Brings a restored grading_schemes setting into the current shape
     (_convert_scheme); otherwise it would fail its check and the default
-    schemes would be used instead."""
+    schemes would be used instead. Raises RuntimeError, changing nothing, if
+    a grade's flags match no category."""
     row = M.Setting.get_or_none(M.Setting.key == "grading_schemes")
     if row is None:
         return
-    value = [_convert_scheme(s) for s in row.value]
+    problems = []
+    value = [_convert_scheme(s, problems) for s in row.value]
+    if problems:
+        raise RuntimeError(
+            "These grades of the grading_schemes setting match no grade category, so converting "
+            "them would change how they count in the GPAs. Correct them in the dump and restore "
+            "again:\n  " + "\n  ".join(problems))
     if value != row.value:
         M.Setting.update(value=value).where(M.Setting.id == row.id).execute()
 

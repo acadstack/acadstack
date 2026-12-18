@@ -331,3 +331,19 @@ async def test_a_session_without_dates_opens_with_an_empty_form(client, auth):
                             "kind": "ADDITIONAL", "not_held": []}
     res = await client.post("/acadstack/dates_search", json={"session": "Nothing"})
     assert (await res.get_json())["status"] == "ERROR"
+
+
+async def test_creating_a_session_that_exists_changes_nothing(client, auth):
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    await _save_session(client, "Summer 27", _days(0), _days(30), kind="ADDITIONAL")
+    body = await _save_session(client, "Summer 27", _days(5), _days(40), kind="REG", create=True)
+    assert body["status"] == "ERROR" and "already exists" in body["body"]
+    assert M.AcademicSession.get(M.AcademicSession.code == "Summer 27").kind == "ADDITIONAL"
+    assert M.AcademicCalendar.get(acad_session="Summer 27", event_code="SESSION_S").event_value == _days(0)
+    # A session with dates but no session row exists as well
+    M.AcademicCalendar.create(acad_session="Old 26", event_code="SESSION_S", event_value=_days(-400))
+    body = await _save_session(client, "Old 26", _days(-400), _days(-300), create=True)
+    assert body["status"] == "ERROR" and not M.AcademicSession.get_or_none(code="Old 26")
+    # A new name is created as before
+    assert (await _save_session(client, "Fall 2027", _days(50), _days(150), create=True))["status"] == "OK"

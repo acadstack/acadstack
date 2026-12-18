@@ -156,3 +156,22 @@ def test_converting_leaves_grading_schemes_with_categories_alone(db):
 
     row = M.Setting.get(M.Setting.key == "grading_schemes")
     assert row.value == schemes and row.upd_ts == upd_ts
+
+
+@pytest.mark.parametrize("grade", [
+    # Its credits counted in the CGPA, its points did not
+    _old("P", 6, True),
+    # Earned credit without points that stayed in the CGPA's credits
+    _old("X", None, True, excl=True),
+    # Flags the old check refused
+    _old("Q", 6, False, cgpa=True), _old("R", 6, True, cgpa=True, wo_gpa=True),
+    _old("T", None, True, cgpa=True, wo_gpa=True)])
+def test_grades_whose_meaning_would_change_are_refused(db, grade):
+    old = [{"name": "UG", "level": "UG", "from_session": None, "until_session": None,
+            "grades": [_old("A", 9, True, cgpa=True), grade]}]
+    M.Setting.create(key="grading_schemes", value=old)
+
+    with pytest.raises(RuntimeError, match=f"UG, grade {grade['grade']}: points="):
+        restore_dump.convert_grading_schemes()
+
+    assert M.Setting.get(M.Setting.key == "grading_schemes").value == old

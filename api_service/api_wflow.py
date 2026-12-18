@@ -179,6 +179,12 @@ async def dates_save():
                 f"Not a valid date (use the format YYYY-MM-DD) for: {', '.join(invalid)}. "
                 "Nothing was saved.")
         acs = M.AcademicSession.get_or_none(M.AcademicSession.code == session)
+        # The New session form sends create, so that it cannot change a session
+        # that already has the name.
+        if fd.get("create") and (acs or M.AcademicCalendar.select().where(
+                M.AcademicCalendar.acad_session == session).exists()):
+            return apiVC.error_json(f"Session {session} already exists. Open it from the list "
+                                    "of sessions to change it. Nothing was saved.")
         # A closed session's dates also decide its grading rules, which closing froze
         if acs and VAL.is_session_closed(session):
             return apiVC.error_json(f"Session {session} is closed; its dates cannot change.")
