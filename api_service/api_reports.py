@@ -350,9 +350,38 @@ async def get_slotwise_courses(acad_session):
         logging.exception(msg)
         return apiVC.error_json(msg)
 
+# The figures of a semester that studentcredits saves
+SAVED_FIGURES = ("sgpa", "cgpa", "ec", "creg", "cec", "cum_creg")
+
+
+def __semester_figures(stu, acad_session, pending):
+    """What Generate Students Credits Data saves for the student and session:
+    the core (C) figures of the semester that is the session for them
+    (transcript.student_record), from declared results only (None if it has
+    no graded core course), and the date they go out of date. That is the
+    earliest declaration date, of those still to come (pending, {session:
+    date}), of the sessions with the student's grades, if those grades change
+    the figures; else None. A withheld result counts: the hold hides it from
+    the student, not from the staff who see the CGPA report."""
+    def figures(record):
+        semester = record["semester_of"].get(acad_session)
+        return next(({k: sem[k] for k in SAVED_FIGURES} for sem in record["semesters"]
+                     if sem["semester"] == semester), None)
+
+    every = get_student_courses_perf_filtered(stu, False, "C", hide_undeclared=False)["record"]
+    undeclared = {a["session"] for a in every["attempts"]} & pending.keys()
+    if not undeclared:
+        return figures(every), None
+    declared = figures(get_student_courses_perf_filtered(
+        stu, False, "C", hide_undeclared=False, declared_only=True)["record"])
+    if declared is None or declared == figures(every):
+        return declared, None
+    return declared, min(pending[s] for s in undeclared)
+
+
 def __process_credits_gen_request(acad_session):
-    """Saves, for each student enrolled in the session, the core (C) figures of
-    the semester that is the session for them (transcript.student_record)."""
+    """Saves, for each student enrolled in the session, the figures of
+    __semester_figures."""
     try:
         cursor = DB.db.execute_sql(C.sql_by_id("get_students_having_enrolment"),
                                 [acad_session])
@@ -363,16 +392,14 @@ def __process_credits_gen_request(acad_session):
         if not entry_nos:
             return "No student enrolments found for {0}".format(acad_session)
         
-        with DB.db.atomic() as txn:
-            for (user_id, roll_no) in entry_nos:
-                stu = DB.User.get_by_id(user_id)
-                # Only declared results count, a later session's provisional
-                # grades not. A withheld result counts: the hold hides it from
-                # the student, not from the staff who see the CGPA report.
-                record = get_student_courses_perf_filtered(
-                    stu, False, "C", hide_undeclared=False, declared_only=True)["record"]
-                semester = record["semester_of"].get(acad_session)
-                sem = next((s for s in record["semesters"] if s["semester"] == semester), None)
+        pending = VAL.pending_declarations()
+        for (user_id, roll_no) in entry_nos:
+            # One transaction per student, so that the lock that keeps a
+            # change from deleting the row while it is computed is short.
+            with DB.db.atomic():
+                apiVC.lock_credits_data(user_id)
+                sem, outdated_from = __semester_figures(DB.User.get_by_id(user_id),
+                                                        acad_session, pending)
                 if not sem:
                     # Such as when the grades were reset to NA: a row saved
                     # earlier would keep its old figures in the CGPA report.
@@ -391,6 +418,7 @@ def __process_credits_gen_request(acad_session):
                 sc.sgpa, sc.cgpa = sem["sgpa"], sem["cgpa"]
                 sc.cred_earned, sc.cred_registered = sem["ec"], sem["creg"]
                 sc.cred_earned_total, sc.cred_registered_total = sem["cec"], sem["cum_creg"]
+                sc.outdated_from = outdated_from
                 if is_new:
                     apiVC.save_entity(sc, True)
                 else:
@@ -472,6 +500,19 @@ async def grade_distribution():
         logging.exception(msg)
         return apiVC.error_json(msg)
 
+def __missing_credits_data(acad_session, filters):
+    """How many students of the CGPA report's filters have no saved figures
+    for the declared regular session, though generating its credits data
+    would save some (__semester_figures)."""
+    rows = DB.db.execute_sql(C.sql_by_id("students_without_credits_data"),
+                             [acad_session, *filters]).fetchall()
+    pending = VAL.pending_declarations()
+    # A graded core course in the session itself is enough. Without one, the
+    # semester may still count graded courses of the extra sessions after it.
+    return sum(1 for user_id, graded in rows if graded or __semester_figures(
+        DB.User.get_by_id(user_id), acad_session, pending)[0])
+
+
 @P.require("grades.cgpa_report")
 async def cgpa_sgpa():
     try:
@@ -496,16 +537,18 @@ async def cgpa_sgpa():
                          'cred_earned': row[6], 'cred_registered': row[7],
                          'cred_earned_total': row[8], 'cred_registered_total': row[9]})
 
-        # Changes to grades, enrolments, courses, sessions or grading schemes
-        # delete the saved credits data they make stale. Only a declared
-        # regular session has credits data to generate again.
+        # The changes that make saved credits data stale delete it, and the
+        # declaration of results it leaves out makes it out of date. Only a
+        # declared regular session has credits data to generate again.
         acs = DB.AcademicSession.get_or_none(DB.AcademicSession.code == acad_session)
-        missing = 0
+        missing = outdated = 0
         if acs and acs.kind == "REG" and VAL.is_result_declared(acad_session):
-            missing = DB.db.execute_sql(C.sql_by_id("count_missing_credits_data"),
-                                        [acad_session, degree, degree,
-                                         entry_year, entry_year]).fetchone()[0]
-        res = {"data": data, "missing": missing}
+            filters = [degree, degree, entry_year, entry_year]
+            missing = __missing_credits_data(acad_session, filters)
+            outdated = DB.db.execute_sql(C.sql_by_id("count_outdated_credits_data"),
+                                         [acad_session, C.current_dt_str(), *filters]
+                                         ).fetchone()[0]
+        res = {"data": data, "missing": missing, "outdated": outdated}
         return apiVC.ok_json(res)
     except C.AcadStackException as aex:
         return apiVC.error_json(str(aex))

@@ -306,10 +306,13 @@ On Student Academics a regular session shows its semester's figures. An addition
 
 - A change to a student's grade, enrolment type or status, or a new enrolment, deletes that student's copies from the semester of their first attempt at the course onward. A later pass can change an earlier semester (with the SGPA lock off), and an additional term or supplementary exam counts in the semester before it.
 - A change to a course's credits does the same for each graded enrolment in a session not closed yet.
-- Cancelling an offering, or moving it to another session or course, deletes every copy of its students.
-- Saving the grading schemes with a change, or changing a session's kind or start date, deletes every copy.
+- Cancelling an offering, or moving it to another session or course, or changing a session's result declaration date, deletes every copy of its students.
+- Changing a student's program to one of another level deletes their copies.
+- Saving the grading schemes with a change, changing a session's kind or start date, or changing a program's level, deletes every copy.
 
-The report then says how many students with graded courses in the session have no stored figures; generate the data of the session again.
+The copies count declared results only. A copy that leaves out results not declared yet, and would change once they are, goes out of date on their declaration date.
+
+The report then says how many students with graded courses counting in the session have no stored figures, and how many have figures out of date; generate the data of the session again.
 
 ### Common changes
 

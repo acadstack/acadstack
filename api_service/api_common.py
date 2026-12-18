@@ -318,6 +318,46 @@ def session_order():
     return {c: i for i, c in enumerate(TR.sort_sessions(codes, session_start_dates(codes)))}
 
 
+# The class of the advisory locks on the saved credits data; within it, key 0
+# is all of it and a student's id their rows.
+CREDITS_LOCK = 30715
+
+
+def lock_credits_data(student=None):
+    """Holds until the transaction ends the lock on a student's saved credits
+    data (studentcredits), or with no student on all of it. Generating a
+    student's figures takes it before reading their grades, and deleting
+    figures before reading the rows: a deletion can then not commit between
+    generation's reading and its saving, which would leave figures computed
+    from the old state. A transaction that takes both takes the lock on all
+    of it first: after a student's, it could deadlock with generation."""
+    if not M.db.in_transaction():
+        raise RuntimeError("lock_credits_data needs a transaction: the lock ends with it.")
+    if student is None:
+        M.db.execute_sql("SELECT pg_advisory_xact_lock(%s, 0)", [CREDITS_LOCK])
+    else:
+        M.db.execute_sql("SELECT pg_advisory_xact_lock_shared(%s, 0)", [CREDITS_LOCK])
+        M.db.execute_sql("SELECT pg_advisory_xact_lock(%s, %s)", [CREDITS_LOCK, student])
+
+
+def delete_credits_data(where=None):
+    """Deletes all the saved credits data, or the rows where, under the lock
+    on all of it. Call it in the transaction that saves the change that made
+    them stale."""
+    lock_credits_data()
+    query = M.StudentCredits.delete()
+    (query if where is None else query.where(where)).execute()
+
+
+def clear_credits_data_of_person(person, old_degree):
+    """Deletes the saved credits data of the person's users if their program's
+    level changed from that of old_degree: the level decides the grading
+    schemes (grading_schemes_of)."""
+    if degree_level(person.degree) != degree_level(old_degree):
+        delete_credits_data(M.StudentCredits.student << M.User.select(M.User.id).where(
+            M.User.person == person.id))
+
+
 def clear_credits_data(ce, enrolment_changed=False):
     """Deletes the saved credits data (studentcredits) of the enrolment's
     student that a change to its grade or course credits, or with
@@ -336,6 +376,7 @@ def clear_credits_data(ce, enrolment_changed=False):
     without the course's own enrolments, which covers the state both before
     and after the change, whether or not it is saved yet."""
     student, code = ce.student_id, ce.course_offering.course.code
+    lock_credits_data(student)
     rows = list(M.StudentCredits.select().where(M.StudentCredits.student == student))
     if not rows:
         return
@@ -544,7 +585,7 @@ async def save_setting():
         with M.db.atomic():
             # Saved credits data computed under other grading rules is stale
             if fd.get("key") == "grading_schemes" and fd.get("value") != ST.get("grading_schemes"):
-                M.StudentCredits.delete().execute()
+                delete_credits_data()
             ST.save(fd.get("key"), fd.get("value"))
     except ValueError as ex:
         return error_json(str(ex))
@@ -626,7 +667,12 @@ async def save_vocab():
         row.sort_order = fd.get("sort_order", row.sort_order)
         row.attrs = fd.get("attrs", row.attrs)
         row.is_deleted = bool(fd.get("is_deleted", row.is_deleted))
-        save_entity(row)
+        old_level = degree_level(row.code) if row.vocab == "Degrees" else None
+        with M.db.atomic():
+            save_entity(row)
+            # A program's level decides its students' grading schemes
+            if row.vocab == "Degrees" and degree_level(row.code) != old_level:
+                delete_credits_data()
         return ok_json(all_vocab())
     except Exception as ex:
         msg = "Error when saving the list item."
@@ -658,6 +704,10 @@ async def seed_vocab_defaults():
                         raise ValueError(f"Default {vocab} item {code}: {error}")
                     save_entity(row)
                     added["items"] += 1
+                    if vocab == "Degrees":
+                        # Students of a program missing from the list were
+                        # taken as PG (grading_schemes_of)
+                        delete_credits_data()
                     if vocab == "CourseSlots":
                         new_slots.add(code)
             timed = {t.slot for t in M.CourseSlotTiming.select(M.CourseSlotTiming.slot)}

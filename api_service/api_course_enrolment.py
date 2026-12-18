@@ -950,12 +950,13 @@ async def course_enrollment_save():
                 C.update_model_skip_unknown(coe, {k: v for k, v in fd.items() if k in allowed})
                 if coe.grade != old_grade or coe.enrol_type != old_data["enrol_type"]:
                     check_enrolment_grade(coe)
-                if coe.grade != old_grade:
-                    record_grade_change(coe, old_grade, P.current_actor(),
-                                        fd.get("grade_change_reason"))
                 if apiVC.update_entity(DB.CourseEnrollment, coe) != 1:  # if rc != 1:
                     return apiVC.error_json("This enrolment was changed by someone else after you opened it. Reload the page to see their changes, then make your changes again.")
                 logging.debug(f"Updated DB.CourseEnrollment details: {coe}")
+                # Only a saved grade is logged, and clears the credits data
+                if coe.grade != old_grade:
+                    record_grade_change(coe, old_grade, P.current_actor(),
+                                        fd.get("grade_change_reason"))
                 if (coe.enrol_type, coe.enrol_status) != (old_type, old_status):
                     apiVC.clear_credits_data(coe, enrolment_changed=True)
             else:

@@ -281,9 +281,9 @@ async def course_offering_save():
                 if counts_where() != counted_before:
                     # Cancelling or moving an offering changes the figures of
                     # its students: their saved credits data goes
-                    DB.StudentCredits.delete().where(DB.StudentCredits.student << (
+                    apiVC.delete_credits_data(DB.StudentCredits.student << (
                         DB.CourseEnrollment.select(DB.CourseEnrollment.student)
-                        .where(DB.CourseEnrollment.course_offering == co.id))).execute()
+                        .where(DB.CourseEnrollment.course_offering == co.id)))
                 logging.debug("Updated DB.CourseOffering details: {}".format(co))
                 _save_co_instructors(fd.get("instructors"), co.id)
                 _save_co_categorization(fd.get("course_categories"), co.id)

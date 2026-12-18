@@ -211,6 +211,14 @@ def is_result_declared(acad_session):
     return ev is None or ev.event_value <= current_dt_str()
 
 
+def pending_declarations():
+    """The result declaration date of each session whose results are not
+    declared yet (is_result_declared), as {session: date}."""
+    today = current_dt_str()
+    return {ev.acad_session: ev.event_value for ev in DB.AcademicCalendar.select().where(
+        DB.AcademicCalendar.event_code == "RESULT_DECLARATION") if ev.event_value > today}
+
+
 def is_enrollment_owner_valid(coe):
     """Checks whether the current user may view and change the supplied
     enrollment: through enrolments.edit (as coordinator of the offering, as a
