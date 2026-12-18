@@ -206,6 +206,15 @@ async def dates_save():
             return apiVC.error_json(bad_not_held)
         not_held = sorted(set(not_held))
         with M.db.atomic():
+            # A session's kind and start date decide which sessions are each
+            # student's semesters and which semester an extra session counts
+            # in: saved credits data computed before is stale.
+            old_start = M.AcademicCalendar.get_or_none(
+                (M.AcademicCalendar.acad_session == session) &
+                (M.AcademicCalendar.event_code == "SESSION_S"))
+            if acs and (fd.get("kind", acs.kind) != acs.kind or
+                        dates.get("SESSION_S") != (old_start and old_start.event_value)):
+                M.StudentCredits.delete().execute()
             if not acs:
                 apiVC.save_entity(M.AcademicSession(
                     code=session, kind=fd.get("kind", "REG"), not_held_events=not_held))

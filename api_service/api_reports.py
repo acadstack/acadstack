@@ -496,7 +496,16 @@ async def cgpa_sgpa():
                          'cred_earned': row[6], 'cred_registered': row[7],
                          'cred_earned_total': row[8], 'cred_registered_total': row[9]})
 
-        res = {"data": data}
+        # Changes to grades, enrolments, courses, sessions or grading schemes
+        # delete the saved credits data they make stale. Only a declared
+        # regular session has credits data to generate again.
+        acs = DB.AcademicSession.get_or_none(DB.AcademicSession.code == acad_session)
+        missing = 0
+        if acs and acs.kind == "REG" and VAL.is_result_declared(acad_session):
+            missing = DB.db.execute_sql(C.sql_by_id("count_missing_credits_data"),
+                                        [acad_session, degree, degree,
+                                         entry_year, entry_year]).fetchone()[0]
+        res = {"data": data, "missing": missing}
         return apiVC.ok_json(res)
     except C.AcadStackException as aex:
         return apiVC.error_json(str(aex))

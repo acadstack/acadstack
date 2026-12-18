@@ -564,6 +564,21 @@ generate_cgpa_sgpa = """
     and (p.degree=%s OR %s = '') and (p.year_of_entry=%s OR %s = '')
     order by p.dept_name, sc.cgpa desc
 """
+
+# The students of the CGPA report's filters with a graded, confirmed core
+# enrolment in the session but no saved credits data for it
+count_missing_credits_data = """
+    SELECT COUNT(DISTINCT ce.student_id)
+    FROM public.courseenrollment ce
+    join public.courseoffering co on co.id=ce.course_offering_id
+    join public.user u on u.id=ce.student_id
+    join public.person p on p.id=u.person_id
+    where co.acad_session=%s and co.status NOT IN ('C', 'D')
+    and ce.enrol_status='ENRO' and ce.enrol_type='C' and ce.grade <> 'NA'
+    and (p.degree=%s OR %s = '') and (p.year_of_entry=%s OR %s = '')
+    and NOT EXISTS (SELECT 1 FROM public.studentcredits sc
+                    WHERE sc.student_id=ce.student_id AND sc.acad_session=co.acad_session)
+"""
     
 generate_student_list = """
     SELECT UPPER(p.org_id) as roll_no, UPPER(u.first_name) AS FIRST_NAME,

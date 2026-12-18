@@ -270,9 +270,20 @@ async def course_offering_save():
                 co = DB.CourseOffering.get_by_id(cid)
                 old_status = co.status
                 VAL.validate_coff_status(co)
+
+                def counts_where():
+                    return co.status.strip() not in ("C", "D"), co.acad_session, co.course_id
+
+                counted_before = counts_where()
                 C.update_model_skip_unknown(co, fd)
                 if apiVC.update_entity(DB.CourseOffering, co) != 1:  # if rc != 1:
                     return apiVC.error_json("This offering was changed by someone else after you opened it. Reload the page to see their changes, then make your changes again.")
+                if counts_where() != counted_before:
+                    # Cancelling or moving an offering changes the figures of
+                    # its students: their saved credits data goes
+                    DB.StudentCredits.delete().where(DB.StudentCredits.student << (
+                        DB.CourseEnrollment.select(DB.CourseEnrollment.student)
+                        .where(DB.CourseEnrollment.course_offering == co.id))).execute()
                 logging.debug("Updated DB.CourseOffering details: {}".format(co))
                 _save_co_instructors(fd.get("instructors"), co.id)
                 _save_co_categorization(fd.get("course_categories"), co.id)

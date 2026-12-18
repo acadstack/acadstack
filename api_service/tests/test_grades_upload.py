@@ -347,3 +347,14 @@ async def test_enrolment_list_shows_grades_to_who_may_see_them(client, auth, db,
     enrol(stu, co, grade="A")
     await auth.login(login)
     assert await _enrolment_grades(client, co.id) == ["A" if shown else "hidden"]
+
+
+async def test_upload_clears_the_saved_credits_data_of_changed_grades(client, auth, app, setup):
+    for ce in (setup["ce1"], setup["ce2"]):
+        M.StudentCredits.create(student=ce.student, acad_session=SESSION, sgpa=8, cgpa=8,
+                                cred_earned=4, cred_registered=4, cred_earned_total=4)
+    await auth.login("ins")
+    body = await upload(client, app, "ins", setup["co"].id,
+                        f"{HEADER}\nA,B,2024CSB1001,A\nC,D,2024CSB1002,NA\n")
+    assert body["status"] == "OK", body
+    assert [sc.student_id for sc in M.StudentCredits.select()] == [setup["ce2"].student_id]
