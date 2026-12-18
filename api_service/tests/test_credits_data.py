@@ -75,6 +75,34 @@ def test_an_extra_session_has_no_figures_of_its_own(db, grading_schemes):
     assert saved(stu) == (0, 8, 4, 4, 4, 4)
 
 
+def test_an_undeclared_later_session_does_not_count(db, grading_schemes):
+    stu = make_user("stu", role="STU", degree="BTE", year_of_entry="2025")
+    enrol(stu, make_offering("CS101", ltp="3-0-0-6-4", status="F"), grade="F")
+    M.AcademicSession.create(code="2026-RE", kind="SUPPLEMENTARY")
+    M.AcademicCalendar.create(acad_session="2026-RE", event_code="RESULT_DECLARATION",
+                              event_value="2099-01-01")
+    co = M.CourseOffering.create(course=M.Course.get(M.Course.code == "CS101"),
+                                 acad_session="2026-RE", status="F")
+    enrol(stu, co, grade="B")
+
+    generate("2026-I")
+
+    # The provisional supplementary pass is not counted yet
+    assert saved(stu) == (0, 0, 4, 0, 4, 0)
+
+
+def test_generating_again_after_a_reset_to_na_removes_the_row(db, grading_schemes):
+    stu = make_user("stu", role="STU", degree="BTE", year_of_entry="2025")
+    ce = enrol(stu, make_offering("CS101", ltp="3-0-0-6-4", status="F"), grade="A")
+    generate("2026-I")
+    ce.grade = "NA"
+    ce.save()
+
+    generate("2026-I")
+
+    assert saved(stu) is None
+
+
 async def test_generating_for_an_extra_session_is_refused(client, auth, db):
     M.AcademicSession.create(code="2026-RE", kind="SUPPLEMENTARY")
     make_user("aca", role="ACA")

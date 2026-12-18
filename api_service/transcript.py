@@ -242,14 +242,16 @@ def student_record(sessions, courses_of, kinds, scheme_of):
       result is a FAIL); and the course rows to print (courses). With
       show_all_attempts (the scheme of the course's first semester), every
       attempt is printed, in the semester where it counts; without it, each
-      course once, in its first semester, with the attempt the CGPA keeps.
+      course once, in its first semester, with the attempt kept under that
+      semester's repeat_policy (the closed-session check then guards it).
       A row is the course row plus its credit, passed_in (its session),
       starred (the course was attempted more than once), cleared (some
       attempt earned credit) and mark: REPLACED for a failed attempt whose
       place in the SGPA a later pass took, NOT_IN_SGPA for another graded
       attempt that counts in no SGPA, else None;
-    - each attempt: session, code, id (the course row's), the semester whose
-      SGPA it counts in (sgpa_semester, or None) and replaced;
+    - each attempt: session, code, id (the course row's), category (that of
+      its grade; None for a grade the scheme lacks), the semester whose SGPA
+      it counts in (sgpa_semester, or None) and replaced;
     - each course once: code, credit, cleared, cleared_in (the session of
       its last pass) and cc_category (that of its last pass, else of its
       last attempt; None if not categorised)."""
@@ -318,7 +320,6 @@ def student_record(sessions, courses_of, kinds, scheme_of):
     tries_of = {}
     for a in attempts:
         tries_of.setdefault(a["code"], []).append(a)
-    last_scheme = sem_scheme[max(sem_scheme)] if sem_scheme else None
     printed = {}
     for code, tries in tries_of.items():
         first = tries[0]["own"]
@@ -328,7 +329,7 @@ def student_record(sessions, courses_of, kinds, scheme_of):
         else:
             graded = [t for t in tries if t["category"] in GRADED_CATEGORIES]
             if graded:
-                pick = _kept(graded, last_scheme["repeat_policy"])[-1]
+                pick = _kept(graded, sem_scheme[first]["repeat_policy"])[-1]
             else:
                 pick = ([t for t in tries if t["earns"]] or tries)[-1]
             shown = [(first, pick)]
@@ -375,5 +376,6 @@ def student_record(sessions, courses_of, kinds, scheme_of):
             "cc_category": last["row"].get("cc_category")})
     return {"semester_of": semester_of, "semesters": semesters, "courses": courses,
             "attempts": [{"session": a["session"], "code": a["code"], "id": a["row"].get("id"),
-                          "sgpa_semester": a["sgpa"], "replaced": a["replaced"]}
+                          "category": a["category"], "sgpa_semester": a["sgpa"],
+                          "replaced": a["replaced"]}
                          for a in attempts]}

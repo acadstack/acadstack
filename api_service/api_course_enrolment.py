@@ -308,16 +308,19 @@ def feedback_pending_sessions(stu):
             pending_feedback(with_feedback, "END_SEM_FB", student_id=stu.id)}
 
 
-def get_student_courses_perf_filtered(stu, include_attendance, 
+def get_student_courses_perf_filtered(stu, include_attendance,
                                         filter_by_enrol_type=None, level=None,
                                         hide_undeclared=True, held=None,
-                                        fb_pending=None):
+                                        fb_pending=None, declared_only=False):
     """level: the student's degree_level, when the caller already has it.
     hide_undeclared: show NA for the grades of a session whose results are not
     declared yet, are withheld for the student, or wait for the student's
-    feedback; else give the reason of a withheld result. held and fb_pending:
-    the student's result_holds and feedback_pending_sessions, when the caller
-    already has them."""
+    feedback, and leave them out of every figure; else give the reason of a
+    withheld result. declared_only: with hide_undeclared off, still show NA
+    for the grades of sessions not declared yet; withheld results and those
+    waiting for feedback count. held and fb_pending: the student's
+    result_holds and feedback_pending_sessions, when the caller already has
+    them."""
     if filter_by_enrol_type == "C": # 'C' -> Credit, 'A' -> Audit, etc.
         enrols = stu.enrollments.where(DB.CourseEnrollment.enrol_type 
                                        << (filter_by_enrol_type, 'A'))
@@ -328,8 +331,17 @@ def get_student_courses_perf_filtered(stu, include_attendance,
         enrols = stu.enrollments
     
     acad_sessions, enrol_data = __fetch_student_enrollments_data(
-        enrols, include_attendance, hide_undeclared)
+        enrols, include_attendance, hide_undeclared or declared_only)
     # acad_sessions is already in properly sorted chronology
+    held = result_holds(stu) if held is None else held
+    fb_pending = feedback_pending_sessions(stu) if fb_pending is None else fb_pending
+    # The student sees no figure that counts a result withheld from them or
+    # waiting for their feedback: its grades are left out of the record.
+    hidden = {ad for ad in acad_sessions if ad in held or ad in fb_pending} \
+        if hide_undeclared else set()
+    for ad in hidden:
+        for c in enrol_data[ad]["courses"]:
+            c["grade"] = "NA"
     schemes = apiVC.grading_schemes_of(level or apiVC.degree_level(stu.person.degree),
                                        acad_sessions)
     kinds = {r.code: r.kind for r in DB.AcademicSession.select(
@@ -341,32 +353,30 @@ def get_student_courses_perf_filtered(stu, include_attendance,
     figures = {sem["semester"]: sem for sem in record["semesters"]}
     attempts = {a["id"]: a for a in record["attempts"]}
 
-    # A withheld session, or one waiting for feedback, still counts in the later
-    # sessions' CGPA; only its own grades and figures are hidden.
-    held = result_holds(stu) if held is None else held
-    fb_pending = feedback_pending_sessions(stu) if fb_pending is None else fb_pending
     for ad in acad_sessions:
         sess = enrol_data[ad]
         # Additional sessions (summer terms, re-exams, ...) have no grade card
         # and no figures of their own: they count in the semester before them.
         sess["is_additional"] = kinds.get(ad, "REG") != "REG"
-        sem = figures.get(record["semester_of"].get(ad))
+        semester = record["semester_of"].get(ad)
+        sem = figures.get(semester)
+        if semester and not sem:
+            sem = _not_graded_yet(sess["courses"], semester, figures)
         sess.update({k: sem[k] if sem else None for k in SEMESTER_FIGURES})
         for c in sess["courses"]:
             if c["id"] in attempts:
-                c["gpa_note"] = _gpa_note(attempts[c["id"]], record["semester_of"].get(ad))
+                c["gpa_note"] = _gpa_note(attempts[c["id"]], semester)
         sess["withheld"] = ad in held
         sess["feedback_pending"] = ad in fb_pending
         if sess["withheld"] and not hide_undeclared:
             sess["hold_reason"] = held[ad]
-        if hide_undeclared and (sess["withheld"] or sess["feedback_pending"]):
-            for c in sess["courses"]:
-                c["grade"] = "NA"
-                c.pop("gpa_note", None)
+        if ad in hidden:
             sess.update({k: "NA" for k in SEMESTER_FIGURES})
-    if hide_undeclared:
-        record = _without_sessions(record, {ad for ad in acad_sessions
-                                            if ad in held or ad in fb_pending})
+    # Nor a semester whose own result is hidden, which a later extra session's
+    # results may still give figures.
+    hidden_semesters = {record["semester_of"].get(ad) for ad in hidden}
+    record = {**record, "semesters": [sem for sem in record["semesters"]
+                                      if sem["semester"] not in hidden_semesters]}
 
     return {"enrollments": enrol_data, "acad_sessions": acad_sessions, "record": record}
 
@@ -375,9 +385,25 @@ def get_student_courses_perf_filtered(stu, include_attendance,
 SEMESTER_FIGURES = ("sgpa", "cgpa", "creg", "ec", "cum_creg", "cec", "backlogs")
 
 
+def _not_graded_yet(courses, semester, figures):
+    """The figures of a semester with no graded attempt yet, such as the
+    running one: the credits of its confirmed credit enrolments, nothing
+    earned, and the cumulative figures of the semesters before it. figures:
+    {semester: figures} of the semesters with graded attempts."""
+    before = [figures[n] for n in sorted(figures) if n < semester]
+    so_far = before[-1] if before else {"cum_creg": 0, "cec": 0, "cgpa": None, "backlogs": []}
+    creg = sum(TR.course_credits(c) for c in courses
+               if c["enrol_status"] == "ENRO" and c["enrol_type"] in TR.CREDIT_ENROL_TYPES)
+    return {"sgpa": None, "creg": round(creg, 2), "ec": 0,
+            **{k: so_far[k] for k in ("cum_creg", "cec", "cgpa", "backlogs")}}
+
+
 def _gpa_note(attempt, semester):
-    """Where a graded attempt of a session that is the semester (None for an
-    extra session) counts, when that is not the semester's SGPA; else None."""
+    """Where a graded (PASS or FAIL) attempt of a session that is the semester
+    (None for an extra session) counts, when that is not the semester's SGPA;
+    else None."""
+    if attempt["category"] not in TR.GRADED_CATEGORIES:
+        return None
     if attempt["replaced"]:
         return "Replaced by a later pass"
     if attempt["sgpa_semester"] is None:
@@ -385,22 +411,6 @@ def _gpa_note(attempt, semester):
     if attempt["sgpa_semester"] != semester:
         return f"In the SGPA of semester {TR.roman(attempt['sgpa_semester'])}"
     return None
-
-
-def _without_sessions(record, hidden):
-    """The record (transcript.student_record) as a student may see it while the
-    results of the hidden sessions are withheld or wait for their feedback:
-    without the semesters of those sessions and the rows of their attempts,
-    and with the courses last passed in them not cleared. The other
-    semesters keep their figures, which count the hidden attempts."""
-    hidden_semesters = {n for s, n in record["semester_of"].items() if s in hidden}
-    return {**record,
-            "semesters": [dict(sem, courses=[c for c in sem["courses"]
-                                             if c["passed_in"] not in hidden])
-                          for sem in record["semesters"]
-                          if sem["semester"] not in hidden_semesters],
-            "courses": [dict(c, cleared=False, cleared_in=None)
-                        if c["cleared_in"] in hidden else c for c in record["courses"]]}
 
 
 @P.require("enrolments.change")

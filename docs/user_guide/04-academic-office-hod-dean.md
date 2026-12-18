@@ -109,7 +109,7 @@ Grades are uploaded by the coordinator of each offering, see [Uploading grades](
 
 Before the session's **Result declaration** date students see their grades as NA, but you see the real grades, in a student's record and on grade sheets, so you can check them before releasing.
 
-**Withholding a result.** To hold back one student's result of a session (for example for unpaid dues), open the student's record and press **Withhold result** in the session's bar, and give a reason. The student then sees NA for that session's grades and cannot download its grade sheet, and *Bulk Download Grade Sheet* leaves the student out. You still see the grades, and the student's credits still count in *Generate Students Credits Data*. Press **Release result** to release it.
+**Withholding a result.** To hold back one student's result of a session (for example for unpaid dues), open the student's record and press **Withhold result** in the session's bar, and give a reason. The student then sees NA for that session's grades, their other semesters' SGPA, CGPA and credits leave it out, and they cannot download its grade sheet, and *Bulk Download Grade Sheet* leaves the student out. You still see the grades, and the student's credits still count in *Generate Students Credits Data*. Press **Release result** to release it.
 
 **Results waiting for feedback.** With the `results_need_feedback` setting on (see [Settings](../university_setup.md#4-settings)), a student who has not submitted the end-semester feedback for all their courses of a session sees NA for its results, the same as a withheld result. Their record shows *End-semester feedback pending* in the session's bar, and *Bulk Download Grade Sheet* leaves them out. Their results appear once the feedback is in; **Release result** does not apply to this.
 
@@ -219,7 +219,7 @@ The **University** menu holds the dates and timetable that many other screens de
     ![The list of academic sessions](../images/user_guide/staff-academic-sessions.png)
 
 - *University → Course Slot Timings*: the weekly times of each slot. A course in a slot without timings cannot be enrolled in. See [Course Slot Timings](../university_setup.md#7-course-slot-timings).
-- *University → Generate Students Credits Data*: calculates and stores the credits of every student enrolled in a session. Choose the **session** and press the magnifier. The work runs in the background, so press **Check Status** to see how it is going. It can run only from the session's **Result declaration** date. Run it again after any grade change.
+- *University → Generate Students Credits Data*: calculates and stores the credits of every student enrolled in a session. Choose the **session** and press the magnifier. The work runs in the background, so press **Check Status** to see how it is going. It can run only from the session's **Result declaration** date, and grades of later sessions whose results are not declared yet do not count. Run it again after any grade change: a student left with no graded course in the session loses their stored row.
 
 ![Generating the credits data](../images/user_guide/staff-credits-data.png)
 

@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 import pytest
 
+import api_course_enrolment as ACE
 import models as M
 import settings
 from conftest import enrol, json_of, make_offering, make_user, set_event_window
@@ -25,6 +26,24 @@ def _declare(acad_session, days_from_today):
     M.AcademicSession.get_or_create(code=acad_session)
     M.AcademicCalendar.create(acad_session=acad_session, event_code="RESULT_DECLARATION",
                               event_value=_days(days_from_today))
+
+
+def _dated(acad_session, start):
+    M.AcademicSession.get_or_create(code=acad_session)
+    M.AcademicCalendar.create(acad_session=acad_session, event_code="SESSION_S", event_value=start)
+
+
+def _attempt(stu, code, acad_session, grade, kind="REG"):
+    """Another attempt of an existing course, in a session of that kind."""
+    M.AcademicSession.get_or_create(code=acad_session, defaults={"kind": kind})
+    co = M.CourseOffering.create(course=M.Course.get(M.Course.code == code),
+                                 acad_session=acad_session, status="F")
+    return enrol(stu, co, grade=grade)
+
+
+async def _sessions(client, stu):
+    body = await json_of(await client.get(f"/acadstack/get_student_academics/{stu.id}"))
+    return body["body"]["enrollments"]["C"]["enrollments"]
 
 
 async def _academics(client, stu):
@@ -314,7 +333,7 @@ async def test_cgpa_csv_needs_the_cgpa_report_permission(client, auth, role):
     assert body["status"] == "ERROR"
 
 
-async def test_withheld_session_still_counts_in_later_cgpa(client, auth, grading_schemes):
+async def test_withheld_session_counts_in_later_cgpa_for_staff_only(client, auth, grading_schemes):
     stu = make_user("stu", role="STU", degree="BTE", year_of_entry="2023")
     _declare("2025-I", -60)
     _declare("2025-II", -1)
@@ -337,10 +356,63 @@ async def test_withheld_session_still_counts_in_later_cgpa(client, auth, grading
     await auth.logout()
     await auth.login("stu")
     own = await sessions()
-    assert (own["2025-II"]["cgpa"], own["2025-II"]["cec"]) == (8, 8)
+    # The student sees no figure that counts the withheld result
+    assert (own["2025-II"]["cgpa"], own["2025-II"]["cec"]) == (6, 4)
     assert own["2025-I"]["courses"][0]["grade"] == "NA"
     assert (own["2025-I"]["sgpa"], own["2025-I"]["cgpa"]) == ("NA", "NA")
     assert "hold_reason" not in own["2025-I"]
+
+
+async def test_a_withheld_supplementary_pass_does_not_show_in_the_semester_before(
+        client, auth, grading_schemes):
+    stu = make_user("stu", role="STU", degree="BTE", year_of_entry="2023")
+    enrol(stu, make_offering("CS101", ltp="3-0-0-6-4", status="F"), grade="F")
+    _attempt(stu, "CS101", "2026-RE", "B", kind="SUPPLEMENTARY")
+    M.ResultHold.create(student=stu, acad_session="2026-RE", reason="Dues")
+
+    def semester_i(sessions):
+        return tuple(sessions["2026-I"][k] for k in ("sgpa", "cgpa", "cec", "backlogs"))
+
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    assert semester_i(await _sessions(client, stu)) == (0, 8, 4, [])
+    await auth.logout()
+    await auth.login("stu")
+    assert semester_i(await _sessions(client, stu)) == (0, 0, 0, ["CS101"])
+
+
+def test_a_hidden_later_pass_leaves_the_earlier_pass_cleared(db, grading_schemes):
+    stu = make_user("stu", role="STU", degree="BTE", year_of_entry="2023")
+    _dated("2025-I", "2025-07-01")
+    _dated("2026-I", "2026-07-01")
+    enrol(stu, make_offering("CS101", ltp="3-0-0-6-4", acad_session="2025-I", status="F"),
+          grade="C")
+    _attempt(stu, "CS101", "2026-I", "B")
+    M.ResultHold.create(student=stu, acad_session="2026-I", reason="Dues")
+
+    rec = ACE.get_student_courses_perf_filtered(stu, False, "C")["record"]
+
+    assert [(c["code"], c["cleared"], c["cleared_in"]) for c in rec["courses"]] \
+        == [("CS101", True, "2025-I")]
+
+
+def test_a_hidden_repeat_leaves_the_first_attempt_printed(db):
+    settings.save("grading_schemes", [dict(settings.ten_point_scheme(lvl), show_all_attempts=False)
+                                      for lvl in ("UG", "PG", "PHD")])
+    M.VocabItem.create(vocab="Degrees", code="BTE", label="BTE", attrs={"level": "UG"})
+    stu = make_user("stu", role="STU", degree="BTE", year_of_entry="2023")
+    _dated("2025-I", "2025-07-01")
+    _dated("2026-I", "2026-07-01")
+    enrol(stu, make_offering("CS101", ltp="3-0-0-6-4", acad_session="2025-I", status="F"),
+          grade="F")
+    _attempt(stu, "CS101", "2026-I", "B")
+    M.ResultHold.create(student=stu, acad_session="2026-I", reason="Dues")
+
+    rec = ACE.get_student_courses_perf_filtered(stu, False, "C")["record"]
+
+    [sem] = rec["semesters"]
+    assert [(c["code"], c["grade"]) for c in sem["courses"]] == [("CS101", "F")]
+    assert (sem["sgpa"], sem["creg"]) == (0, 4)
 
 
 async def test_withholding_again_updates_the_reason(client, auth):

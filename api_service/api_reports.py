@@ -366,15 +366,21 @@ def __process_credits_gen_request(acad_session):
         with DB.db.atomic() as txn:
             for (user_id, roll_no) in entry_nos:
                 stu = DB.User.get_by_id(user_id)
-                # A withheld result counts: the hold hides it from the student,
-                # not from the staff who see the CGPA report
+                # Only declared results count, a later session's provisional
+                # grades not. A withheld result counts: the hold hides it from
+                # the student, not from the staff who see the CGPA report.
                 record = get_student_courses_perf_filtered(
-                    stu, False, "C", hide_undeclared=False)["record"]
+                    stu, False, "C", hide_undeclared=False, declared_only=True)["record"]
                 semester = record["semester_of"].get(acad_session)
                 sem = next((s for s in record["semesters"] if s["semester"] == semester), None)
                 if not sem:
-                    logging.info(f"{acad_session} is not a semester of {roll_no}'s "
-                                 "core courses; no credits data saved.")
+                    # Such as when the grades were reset to NA: a row saved
+                    # earlier would keep its old figures in the CGPA report.
+                    DB.StudentCredits.delete().where(
+                        (DB.StudentCredits.student == user_id) &
+                        (DB.StudentCredits.acad_session == acad_session)).execute()
+                    logging.info(f"{acad_session} is not a semester with graded core "
+                                 f"courses of {roll_no}; no credits data saved.")
                     continue
                 sc = DB.StudentCredits.get_or_none(
                     (DB.StudentCredits.student == user_id) &

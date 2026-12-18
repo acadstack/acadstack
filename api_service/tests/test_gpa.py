@@ -279,6 +279,14 @@ def test_without_show_all_attempts_the_cgpa_attempt_is_printed():
     assert printed(rec, 1) == [("MA100", "B", S1, None)]
 
 
+def test_without_show_all_attempts_the_printed_attempt_follows_its_semesters_policy():
+    # A later semester's policy must not change what a (closed) earlier card prints
+    rec = record({S1: [row("MA100", "B", 4)], S2: [row("MA100", "D", 4)]},
+                 schemes={S1: scheme(show_all_attempts=False, repeat_policy="BEST"),
+                          S2: scheme(show_all_attempts=False, repeat_policy="LATEST")})
+    assert printed(rec, 1) == [("MA100", "B", S1, None)]
+
+
 # ---- rounding ----
 
 # 1 credit of A- (9), 2 of B (8), 4 of C (6) and 1 of F: 49 / 8 = 6.125, which
@@ -416,6 +424,38 @@ async def test_student_academics_note_where_an_attempt_counts(client, auth, grad
     s1 = sessions["2023-I"]
     assert (s1["sgpa"], s1["cgpa"], s1["ec"], s1["backlogs"]) == (0, 8, 4, [])
     assert s1["courses"][0]["gpa_note"] is None
+
+
+async def test_student_academics_note_nothing_for_a_grade_outside_the_gpa(
+        client, auth, grading_schemes):
+    stu = make_user("stu", role="STU", degree="BTE", year_of_entry="2023")
+    enrol(stu, make_offering("HS101", ltp="0-0-2-0-1", status="F"), grade="S")
+    enrol(stu, make_offering("CS101", ltp="3-0-0-6-4", status="F"), grade="W")
+
+    await auth.login("stu")
+    body = await (await client.get(f"/acadstack/get_student_academics/{stu.id}")).get_json()
+    courses = body["body"]["enrollments"]["C"]["enrollments"]["2026-I"]["courses"]
+    assert [c["gpa_note"] for c in courses] == [None, None]
+
+
+async def test_student_academics_show_the_registered_credits_before_grading(
+        client, auth, grading_schemes):
+    stu = make_user("stu", role="STU", degree="BTE", year_of_entry="2023")
+    for code, start in (("2023-I", "2023-07-01"), ("2023-II", "2024-01-01")):
+        M.AcademicCalendar.create(acad_session=code, event_code="SESSION_S", event_value=start)
+    enrol(stu, make_offering("CS101", ltp="3-0-0-6-4", acad_session="2023-I", status="F"),
+          grade="A")
+    # The running session: enrolled, not graded yet
+    enrol(stu, make_offering("CS102", ltp="3-0-0-6-3", acad_session="2023-II"))
+    enrol(stu, make_offering("CS103", ltp="3-0-0-6-2", acad_session="2023-II"))
+    enrol(stu, make_offering("HS101", ltp="0-0-2-0-1", acad_session="2023-II"), enrol_type="A")
+
+    await auth.login("stu")
+    body = await (await client.get(f"/acadstack/get_student_academics/{stu.id}")).get_json()
+    s2 = body["body"]["enrollments"]["C"]["enrollments"]["2023-II"]
+    # No SGPA yet; the cumulative figures so far are semester I's
+    assert tuple(s2[k] for k in ("sgpa", "creg", "ec", "cum_creg", "cec", "cgpa", "backlogs")) \
+        == (None, 5, 0, 4, 4, 10, [])
 
 
 async def test_student_academics_with_no_student(client, auth):
