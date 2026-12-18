@@ -31,6 +31,22 @@
       </div>
     </div>
   
+    <div class="alert alert-warning" v-if="missing > 0 || outdated > 0">
+      <template v-if="missing > 0">
+        {{ missing }} student(s) with graded core courses counting in {{ shown_session }} have
+        no saved figures: the credits data was not generated for them, or a change to their grades,
+        enrolments, courses or program, or to the sessions, programs or grading schemes,
+        removed it.
+      </template>
+      <template v-if="outdated > 0">
+        The saved figures of {{ outdated }} student(s) are out of date: results declared
+        since they were generated change them.
+      </template>
+      <template v-if="hasPermission('credits.generate')">
+        <router-link to="/gcd">Generate the credits data</router-link> of {{ shown_session }} again.
+      </template>
+      <template v-else>The credits data of {{ shown_session }} must be generated again.</template>
+    </div>
     <div class="card">
       <div class="card-header">
         <div class="row hdr-row">
@@ -85,6 +101,9 @@ export default {
         entry_year: "",
       },
       enrolments: [],
+      missing: 0,
+      outdated: 0,
+      shown_session: "",
   };
   },
   mounted: function() {
@@ -92,6 +111,9 @@ export default {
       if (sessionStorage.CgpaSgpa) {
         let dd = JSON.parse(sessionStorage.CgpaSgpa);
         this.enrolments = dd.enrolments;
+        this.missing = dd.missing || 0;
+        this.outdated = dd.outdated || 0;
+        this.shown_session = dd.shown_session || "";
         this.search_crit = dd.search_crit;
       } else {
         this.reset();
@@ -109,8 +131,12 @@ export default {
         .then(function(res) {
           if (res.data.status == "OK") {
             vm.enrolments = res.data.body.data;
+            vm.missing = res.data.body.missing;
+            vm.outdated = res.data.body.outdated;
+            vm.shown_session = vm.search_crit.acad_session;
             if(vm.$router.currentRoute.name=='cgpa.sgpa') {
-              let dd = {enrolments: vm.enrolments, search_crit: vm.search_crit};
+              let dd = {enrolments: vm.enrolments, missing: vm.missing, outdated: vm.outdated,
+                        shown_session: vm.shown_session, search_crit: vm.search_crit};
               sessionStorage.CgpaSgpa = JSON.stringify(dd);
             }
             vm.setStatusMessage("Found "+vm.enrolments.length+" records");
@@ -132,6 +158,9 @@ export default {
         entry_year: "",
         };
       this.enrolments = [];
+      this.missing = 0;
+      this.outdated = 0;
+      this.shown_session = "";
     },
   },
 };

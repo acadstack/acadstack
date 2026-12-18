@@ -38,15 +38,16 @@ def __get_ce_ownership(eids, actor):
 
 
 def record_grade_change(ce, old_grade, actor, reason=None):
-    """Logs the change of the enrolment's grade to ``ce.grade``. Call it in
-    the transaction that saves the grade. Once the session is closed, a
-    change needs a reason."""
+    """Logs the change of the enrolment's grade to ``ce.grade`` and deletes
+    the saved credits data it makes stale. Call it in the transaction that
+    saves the grade. Once the session is closed, a change needs a reason."""
     if VAL.is_session_closed(ce.course_offering.acad_session) and not reason:
         raise AcadStackException("The session is closed. Please give a reason "
                                  "for changing the grade.")
     apiVC.save_entity(DB.GradeChange(enrolment=ce, old_grade=old_grade,
                                      new_grade=ce.grade, changed_by=actor.login_id,
                                      reason=reason))
+    apiVC.clear_credits_data(ce)
 
 
 def check_enrolment_grade(coe):
@@ -430,7 +431,9 @@ async def drop_withdraw_course(my_id, status):
 
         ce = DB.CourseEnrollment.get_by_id(my_id)
         ce.enrol_status = status
-        apiVC.save_entity(ce)
+        with DB.db.atomic():
+            apiVC.save_entity(ce)
+            apiVC.clear_credits_data(ce, enrolment_changed=True)
         send_enrolment_email(my_id)
         return apiVC.ok_json(f"Course {ce.course_offering.course.code} {done}.")
     except AcadStackException as ex:
@@ -595,6 +598,7 @@ async def bulk_enrol_in_course(entry_no_pattern, co_id):
                 coe.enrol_type = "C"
                 coe.enrol_status = "ENRO"
                 apiVC.save_entity(coe)
+                apiVC.clear_credits_data(coe, enrolment_changed=True)
                 num += 1
             txn.commit()
 
@@ -864,6 +868,7 @@ async def change_enroll_status():
                 ce.enrol_status = new_status
                 if apiVC.update_entity(DB.CourseEnrollment, ce) == 1:
                     changed_ids.append(eid)
+                    apiVC.clear_credits_data(ce, enrolment_changed=True)
             txn.commit()
         for eid in changed_ids:
             send_enrolment_email(eid)
@@ -923,7 +928,7 @@ async def course_enrollment_save():
             old_data = {}
             if cid:
                 coe = DB.CourseEnrollment.get_by_id(cid)
-                old_grade = coe.grade
+                old_grade, old_type, old_status = coe.grade, coe.enrol_type, coe.enrol_status
                 old_data = model_to_dict(coe)
                 old_data["enrol_status"] = dict(DB.CourseEnrollment.ENROL_STATUSES)[old_data["enrol_status"]]
                 # Raises AcadStackException
@@ -945,12 +950,15 @@ async def course_enrollment_save():
                 C.update_model_skip_unknown(coe, {k: v for k, v in fd.items() if k in allowed})
                 if coe.grade != old_grade or coe.enrol_type != old_data["enrol_type"]:
                     check_enrolment_grade(coe)
-                if coe.grade != old_grade:
-                    record_grade_change(coe, old_grade, P.current_actor(),
-                                        fd.get("grade_change_reason"))
                 if apiVC.update_entity(DB.CourseEnrollment, coe) != 1:  # if rc != 1:
                     return apiVC.error_json("This enrolment was changed by someone else after you opened it. Reload the page to see their changes, then make your changes again.")
                 logging.debug(f"Updated DB.CourseEnrollment details: {coe}")
+                # Only a saved grade is logged, and clears the credits data
+                if coe.grade != old_grade:
+                    record_grade_change(coe, old_grade, P.current_actor(),
+                                        fd.get("grade_change_reason"))
+                if (coe.enrol_type, coe.enrol_status) != (old_type, old_status):
+                    apiVC.clear_credits_data(coe, enrolment_changed=True)
             else:
                 if not P.current_actor().has("enrolments.edit:any"):
                     return apiVC.error_json("User not allowed to create enrollment!")
@@ -959,6 +967,7 @@ async def course_enrollment_save():
                 C.update_model_skip_unknown(coe, {k: v for k, v in fd.items() if k in allowed})
                 check_enrolment_grade(coe)
                 apiVC.save_entity(coe)
+                apiVC.clear_credits_data(coe, enrolment_changed=True)
                 logging.debug(f"Inserted DB.CourseEnrollment: {coe}")
 
             txn.commit()

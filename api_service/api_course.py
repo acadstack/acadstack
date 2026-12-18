@@ -100,10 +100,20 @@ async def course_save():
                     f"{DB.Course.get_status_label(old_status)} state. "
                     "Please contact the academic section to edit it.")
 
+            old_ltp = crs.ltp
             C.update_model_skip_unknown(crs, fd)
 
-            if apiVC.update_entity(DB.Course, crs) != 1:  # if rc != 1:
-                return apiVC.error_json("This course was changed by someone else after you opened it. Reload the page to see their changes, then make your changes again.")
+            with DB.db.atomic():
+                if apiVC.update_entity(DB.Course, crs) != 1:  # if rc != 1:
+                    return apiVC.error_json("This course was changed by someone else after you opened it. Reload the page to see their changes, then make your changes again.")
+                if crs.ltp != old_ltp:
+                    # The graded enrolments whose credits closing the session
+                    # has not copied yet count with the course's new credits
+                    for ce in DB.CourseEnrollment.select().join(DB.CourseOffering).where(
+                            (DB.CourseOffering.course == crs.id) &
+                            DB.CourseEnrollment.credits.is_null() &
+                            (DB.CourseEnrollment.grade != C.NO_GRADE)):
+                        apiVC.clear_credits_data(ce)
             logging.debug("Updated course details: {}".format(crs))
             send_course_updated_email(crs_id, old_status)
         else:

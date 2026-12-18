@@ -436,9 +436,11 @@ async def user_save():
                 C.update_model_skip_unknown(user_mod, user_fd)
                 if has_person and user_mod.person_id:
                     per = user_mod.person
+                    old_degree = per.degree
                     C.update_model_skip_unknown(per, person_fd)
                     if 1 != apiVC.update_entity(DB.Person, per):
                         return apiVC.error_json("Could not update. Please try again.")
+                    apiVC.clear_credits_data_of_person(per, old_degree)
                 elif has_person:
                     per = DB.Person()
                     C.update_model_skip_unknown(per, person_fd)
@@ -580,11 +582,14 @@ async def bulk_add_users():
                                 # Generate random password, user will reset it later
                                 u = DB.User(password_hashed=C.hash_password(C.get_rand_str(8)))
 
+                            old_degree = p.degree
                             p.org_id = row["org_id"]
                             p.dept_name = row["department"]
                             p.year_of_entry = row["year_of_entry"] or None
                             p.degree = row["degree"] or None
                             p.save()
+                            if existing:
+                                apiVC.clear_credits_data_of_person(p, old_degree)
 
                             u.login_id = row["login_id"]
                             u.first_name = row["first_name"]

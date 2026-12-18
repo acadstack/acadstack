@@ -501,7 +501,9 @@ class StudentCredits(BaseModel):
     """A copy of a student's core (C) figures of the semester that is the
     session, saved by "Generate credits data" (transcript.student_record);
     an SGPA or CGPA of None is N/A. cred_registered_total is None in rows
-    restored from a dump older than the column."""
+    restored from a dump older than the column. outdated_from is the result
+    declaration date (as AcademicCalendar.event_value) from which the figures
+    are out of date, as results they leave out are declared; None if none."""
     student = ORM.ForeignKeyField(User, backref='student_credits')
     acad_session = ORM.CharField(max_length=30)
     cgpa = ORM.FloatField(null=True)
@@ -510,6 +512,7 @@ class StudentCredits(BaseModel):
     cred_registered = ORM.FloatField()
     cred_earned_total = ORM.FloatField()
     cred_registered_total = ORM.FloatField(null=True)
+    outdated_from = ORM.TextField(null=True)
     
     class Meta:
         indexes = (

@@ -191,9 +191,10 @@ async def dates_save():
         # A session is ordered and picked as current by its start and end dates.
         if not acs and not {"SESSION_S", "SESSION_E"} <= set(eventdates) - cleared:
             return apiVC.error_json("A new session needs its start and end dates.")
+        old_dates = {r.event_code: r.event_value for r in M.AcademicCalendar.select().where(
+            M.AcademicCalendar.acad_session == session)}
         # The rules apply to the dates the session will have after this save
-        dates = {r.event_code: r.event_value for r in M.AcademicCalendar.select().where(
-            M.AcademicCalendar.acad_session == session) if r.event_code not in cleared}
+        dates = {k: v for k, v in old_dates.items() if k not in cleared}
         dates.update({k: v for k, v in eventdates.items() if k not in cleared})
         labels = apiVC.calendar_event_labels()
         broken = _date_order_errors(dates, labels)
@@ -206,6 +207,20 @@ async def dates_save():
             return apiVC.error_json(bad_not_held)
         not_held = sorted(set(not_held))
         with M.db.atomic():
+            # A session's kind and start date decide which sessions are each
+            # student's semesters and which semester an extra session counts
+            # in: saved credits data computed before is stale.
+            if acs and (fd.get("kind", acs.kind) != acs.kind or
+                        dates.get("SESSION_S") != old_dates.get("SESSION_S")):
+                apiVC.delete_credits_data()
+            elif dates.get("RESULT_DECLARATION") != old_dates.get("RESULT_DECLARATION"):
+                # Saved figures count declared results only, and go out of
+                # date on the declaration dates still to come: those of the
+                # session's students may count its results wrongly.
+                apiVC.delete_credits_data(M.StudentCredits.student << (
+                    M.CourseEnrollment.select(M.CourseEnrollment.student)
+                    .join(M.CourseOffering)
+                    .where(M.CourseOffering.acad_session == session)))
             if not acs:
                 apiVC.save_entity(M.AcademicSession(
                     code=session, kind=fd.get("kind", "REG"), not_held_events=not_held))

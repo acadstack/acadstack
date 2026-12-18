@@ -602,7 +602,8 @@ CREATE TABLE public.studentcredits (
     cred_earned real NOT NULL,
     cred_registered real NOT NULL,
     cred_earned_total real NOT NULL,
-    cred_registered_total real
+    cred_registered_total real,
+    outdated_from text
 );
 
 CREATE SEQUENCE public.studentcredits_id_seq
