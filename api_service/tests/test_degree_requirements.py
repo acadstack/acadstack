@@ -8,7 +8,7 @@ import models as M
 import settings
 import transcript as TR
 from conftest import enrol, json_of, make_user
-from test_grade_card_transcript import SAMPLE_RULES, _offer, _session, row
+from test_grade_card_transcript import SAMPLE_SCHEME, _offer, _session, row
 
 
 def req(name="BTE CSE", degree="BTE", dept="CSE", from_year=None, until_year=None,
@@ -44,9 +44,9 @@ def test_no_set_for_another_program_or_without_an_entry_year():
 # ---- how far a record meets a set ----
 
 S1, S2 = "S1", "S2"
-RULES = {s: dict(SAMPLE_RULES, NP={"grade": "NP", "points": None, "category": "CREDIT_NO_GPA",
-                                   "allowed_for_audit": True})
-         for s in (S1, S2)}
+SCHEME = dict(SAMPLE_SCHEME, grades=SAMPLE_SCHEME["grades"] + [
+    {"grade": "NP", "points": None, "category": "CREDIT_NO_GPA", "allowed_for_audit": True}])
+RULES = {s: TR.grade_rules(SCHEME) for s in (S1, S2)}
 
 
 def typed(code, grade, credits, category=None, **kw):
@@ -57,9 +57,8 @@ def typed(code, grade, credits, category=None, **kw):
 
 
 def status_of(requirement, courses_of):
-    view = TR.semester_view([S1, S2], courses_of, set(), RULES)
-    rows = [c for s in view["semesters"] for c in s["courses"]]
-    return view, TR.requirement_status(requirement, rows, courses_of, RULES)
+    rec = TR.student_record([S1, S2], courses_of, {}, {S1: SCHEME, S2: SCHEME})
+    return rec, TR.requirement_status(requirement, rec["courses"], courses_of, RULES)
 
 
 COURSES = {

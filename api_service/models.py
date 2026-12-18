@@ -498,13 +498,18 @@ class FeesTransaction(BaseModel):
 
 
 class StudentCredits(BaseModel):
+    """A copy of a student's core (C) figures of the semester that is the
+    session, saved by "Generate credits data" (transcript.student_record);
+    an SGPA or CGPA of None is N/A. cred_registered_total is None in rows
+    restored from a dump older than the column."""
     student = ORM.ForeignKeyField(User, backref='student_credits')
     acad_session = ORM.CharField(max_length=30)
-    cgpa = ORM.FloatField()
-    sgpa = ORM.FloatField()
+    cgpa = ORM.FloatField(null=True)
+    sgpa = ORM.FloatField(null=True)
     cred_earned = ORM.FloatField()
     cred_registered = ORM.FloatField()
     cred_earned_total = ORM.FloatField()
+    cred_registered_total = ORM.FloatField(null=True)
     
     class Meta:
         indexes = (

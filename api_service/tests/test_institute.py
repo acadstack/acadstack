@@ -151,10 +151,11 @@ def test_certificate_leaves_out_blank_identity_and_date():
 
 
 def _transcript_data(**fields):
-    return {"semesters": [{"roman": "I", "sgpa": 9, "courses": [{
+    return {"semesters": [{"roman": "I", "sgpa": 9, "decimals": 2, "courses": [{
                 "code": "ph101", "title": "Optics", "credit": 4.0, "grade": "A",
-                "starred": False, "passed_in": "Fall 2027"}]}],
-            "cgpa": 9, "name": "Asha Rao", "entry_no": "x1", "enrol_type": "C",
+                "starred": False, "passed_in": "Fall 2027", "mark": None}]}],
+            "cgpa": 9, "cum_creg": 4, "cec": 4, "backlogs": [],
+            "name": "Asha Rao", "entry_no": "x1", "enrol_type": "C",
             "degree": "M.TECH(POWER)", "degree_level": "PG",
             "printed_name": "Master of Technology", "specialisation": "Specialization in Power",
             "dept_name": "EE", "photo": None, "institute_name": "", "date_issue": "",

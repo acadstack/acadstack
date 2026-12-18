@@ -43,11 +43,16 @@ Component for showing the academics details of a student.
            <div v-for="(acs_item, acs_index)  in item['enrollments']" :key="acs_index">
                 <div class="bg-dark text-white p-1">
                   <span class="me-2">Academic session: {{ acs_index}} </span> |
-                  <span class="me-2">SGPA: {{ acs_item.sgpa }}</span> |
-                  <span class="me-2">Credits registered: {{ acs_item.creg }}</span> |
-                  <span class="me-2">Earned Credits: {{ acs_item.ec }}</span> |
-                  <span class="me-2">Cumul. Earned Credits: {{ acs_item.cec }}</span> |
-                  <span>CGPA: {{ acs_item.cgpa }}</span>
+                  <span v-if="acs_item.is_additional">Results count in the semester before this session</span>
+                  <template v-else>
+                    <span class="me-2">SGPA: {{ gpa(acs_item.sgpa) }}</span> |
+                    <span class="me-2">Credits registered: {{ acs_item.creg }}</span> |
+                    <span class="me-2">Earned Credits: {{ acs_item.ec }}</span> |
+                    <span class="me-2">Cumul. Registered Credits: {{ acs_item.cum_creg }}</span> |
+                    <span class="me-2">Cumul. Earned Credits: {{ acs_item.cec }}</span> |
+                    <span>CGPA: {{ gpa(acs_item.cgpa) }}</span>
+                    <span class="ms-2" v-if="Array.isArray(acs_item.backlogs) && acs_item.backlogs.length">| Backlogs: {{ acs_item.backlogs.join(", ") }}</span>
+                  </template>
                   <span class="badge bg-warning text-dark ms-2" v-if="acs_item.withheld">Result withheld{{ acs_item.hold_reason ? `: ${acs_item.hold_reason}` : "" }}</span>
                   <span class="badge bg-info text-dark text-wrap text-start ms-2" v-if="acs_item.feedback_pending">{{ isStudent
                     ? "Result shown once you submit the end-semester feedback for all your courses (Courses → Course Feedback). If feedback is closed, contact the academic section."
@@ -76,7 +81,9 @@ Component for showing the academics details of a student.
                   <div class="col-md-1">
                     {{c.cc_category }}
                   </div>
-                  <div class="col-md-1">{{ c.grade }}</div>
+                  <div class="col-md-1">{{ c.grade }}
+                    <div class="small text-muted" v-if="c.gpa_note">{{ c.gpa_note }}</div>
+                  </div>
                   <div class="col-md-1">
                     <a :href="`#/att.detail/${c.id}`" v-if="hasPermission('attendance.view') || isStudent">{{ c.attendance }}%</a>
                     <span v-else>{{ c.attendance }}%</span>
@@ -112,6 +119,10 @@ export default {
     };
   },
   methods: {
+    /** An SGPA or CGPA: null is N/A (no GPA credits); NA is a hidden result. */
+    gpa(x) {
+      return x === null ? "N/A" : x;
+    },
     /** Mirrors download_transcript: staff with grades.reports, or the student themselves. */
     canDownload() {
       return this.isStudent || this.hasPermission('grades.reports');

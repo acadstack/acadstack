@@ -126,6 +126,21 @@ async def test_change_to_a_closed_sessions_rules_is_refused(client, sup):
     assert settings.get("grading_schemes") == [ten_point_scheme("UG")]
 
 
+async def test_change_to_a_closed_sessions_policy_is_refused(client, sup):
+    settings.save("grading_schemes", [ten_point_scheme("UG")])
+    close("Fall 25")
+    body = await save(client, [dict(ten_point_scheme("UG"), sgpa_lock=False)])
+    assert body["status"] == "ERROR" and "Fall 25" in body["body"]
+
+
+async def test_renaming_or_reordering_a_closed_sessions_scheme_is_saved(client, sup):
+    settings.save("grading_schemes", [ten_point_scheme("UG")])
+    close("Fall 25")
+    changed = ten_point_scheme("UG", name="Renamed")
+    changed["grades"].reverse()
+    assert (await save(client, [changed]))["status"] == "OK"
+
+
 async def test_change_after_the_closed_sessions_is_saved(client, sup):
     settings.save("grading_schemes", [ten_point_scheme("UG")])
     close("Fall 25")
@@ -183,6 +198,50 @@ async def test_inconsistent_grades_are_refused(client, sup, change):
             settings.save("grading_schemes", [s])
     else:
         assert (await save(client, [s]))["status"] == "ERROR"
+
+
+POLICY_CHANGES = [
+    {"repeat_policy": "FIRST"}, {"repeat_policy": None}, {"fails_in_cgpa": 1},
+    {"sgpa_lock": None}, {"full_repeat_sgpa": "LATER"}, {"show_all_attempts": "yes"},
+    {"supplementary_cap": -1}, {"supplementary_cap": "5"}, {"supplementary_cap": True},
+    {"rounding": {"decimals": 5, "method": "HALF_UP"}},
+    {"rounding": {"decimals": 2.0, "method": "HALF_UP"}},
+    {"rounding": {"decimals": 2, "method": "HALF_EVEN"}},
+    {"rounding": {"decimals": 2, "method": ["HALF_UP"]}},
+    {"rounding": {"decimals": 2}}, {"rounding": [2, "HALF_UP"]}]
+
+
+@pytest.mark.parametrize("change", POLICY_CHANGES, ids=[
+    "unknown repeat policy", "no repeat policy", "fails flag not a boolean",
+    "lock not a boolean", "unknown full repeat rule", "show flag not a boolean",
+    "negative cap", "cap as text", "cap as a boolean", "5 decimals", "decimals not whole",
+    "unknown rounding", "rounding method a list", "no rounding method", "rounding a list"])
+async def test_invalid_policies_are_refused(client, sup, change):
+    assert (await save(client, [dict(ten_point_scheme("UG"), **change)]))["status"] == "ERROR"
+    assert settings.get("grading_schemes") == settings.SETTINGS["grading_schemes"][0]
+
+
+async def test_a_scheme_without_a_policy_setting_is_refused(client, sup):
+    s = ten_point_scheme("UG")
+    del s["sgpa_lock"]
+    assert (await save(client, [s]))["status"] == "ERROR"
+
+
+async def test_valid_policies_are_saved(client, sup):
+    value = [dict(ten_point_scheme("UG"), repeat_policy="BEST", fails_in_cgpa=False,
+                  sgpa_lock=False, full_repeat_sgpa="OWN", show_all_attempts=False,
+                  supplementary_cap=4.5, rounding={"decimals": 0, "method": "TRUNCATE"}),
+             dict(ten_point_scheme("PG"), repeat_policy="CUMULATIVE", supplementary_cap=0)]
+    assert (await save(client, value))["status"] == "OK"
+    assert settings.get("grading_schemes") == value
+
+
+def test_default_policy(db):
+    for s in settings.get("grading_schemes"):
+        assert {k: s[k] for k in settings.DEFAULT_POLICY} == {
+            "repeat_policy": "LATEST", "fails_in_cgpa": True, "sgpa_lock": True,
+            "full_repeat_sgpa": "ORIGINAL", "show_all_attempts": True,
+            "supplementary_cap": None, "rounding": {"decimals": 2, "method": "HALF_UP"}}
 
 
 def test_default_is_the_ten_point_scheme(db):

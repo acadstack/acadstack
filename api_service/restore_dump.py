@@ -12,7 +12,8 @@ instance may not match the current schema. This script:
 4. adds the baseline's seed rows (roles, role grants, lists) that the old
    data lacks. Old rows win where both have one. Permissions come only from
    the baseline, because the code defines them;
-5. converts settings whose stored shape has changed (``convert_grading_schemes``).
+5. converts settings whose stored shape has changed (``convert_grading_schemes``:
+   grade categories, and the policy settings of each grading scheme).
 
 Steps 2 to 5 run in one transaction. If any of them fails, the database is
 left holding the dump just as it was loaded, in ``public``.
@@ -33,6 +34,7 @@ From ``api_service/``:
 """
 
 import argparse
+import copy
 import json
 import os
 import subprocess
@@ -40,6 +42,7 @@ from graphlib import TopologicalSorter
 
 import migrate
 import models as M
+import settings
 
 # Values for new columns that the old data lacks, as SQL expressions over the
 # legacy row: {table: {column: expression}}, e.g.
@@ -195,16 +198,25 @@ def _old_grade_to_category(grade: dict) -> dict:
             "allowed_for_audit": grade["allowed_for_audit"]}
 
 
+def _convert_scheme(scheme: dict) -> dict:
+    """A grading scheme as an older version stored it, in the current shape:
+    its grades get a category if they have the old flags, and the scheme gets
+    the default value of each policy setting it lacks."""
+    return {**{k: copy.deepcopy(v) for k, v in settings.DEFAULT_POLICY.items()}, **scheme,
+            "grades": [_old_grade_to_category(g) if _OLD_GRADE_FLAGS <= g.keys() else g
+                       for g in scheme["grades"]]}
+
+
 def convert_grading_schemes():
-    """Gives the grades of a restored grading_schemes setting their category,
-    if they still have the old flags; otherwise the setting would fail its
-    check and the default schemes would be used instead."""
+    """Brings a restored grading_schemes setting into the current shape
+    (_convert_scheme); otherwise it would fail its check and the default
+    schemes would be used instead."""
     row = M.Setting.get_or_none(M.Setting.key == "grading_schemes")
-    if row is None or not any(_OLD_GRADE_FLAGS <= g.keys() for s in row.value for g in s["grades"]):
+    if row is None:
         return
-    M.Setting.update(value=[dict(s, grades=[_old_grade_to_category(g) if _OLD_GRADE_FLAGS <= g.keys()
-                                            else g for g in s["grades"]])
-                            for s in row.value]).where(M.Setting.id == row.id).execute()
+    value = [_convert_scheme(s) for s in row.value]
+    if value != row.value:
+        M.Setting.update(value=value).where(M.Setting.id == row.id).execute()
 
 
 def _pg_env(cfg: dict) -> dict:

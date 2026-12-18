@@ -100,7 +100,8 @@ async def test_academic_section_sees_grades_before_declaration(client, auth, gra
     await auth.logout()
     await auth.login("stu")
     sess = await _academics(client, stu)
-    assert sess["courses"][0]["grade"] == "NA" and sess["sgpa"] == 0
+    # No graded course to show: no SGPA (N/A)
+    assert sess["courses"][0]["grade"] == "NA" and sess["sgpa"] is None
 
 
 async def test_semester_grade_shows_grades_before_declaration(client, auth, grading_schemes):

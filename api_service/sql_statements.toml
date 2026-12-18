@@ -556,11 +556,11 @@ generate_grade_distribution = """
 generate_cgpa_sgpa = """
     SELECT UPPER(p.org_id) as roll_no, UPPER(u.first_name) AS FIRST_NAME,
 	UPPER(u.last_name) AS LAST_NAME, p.dept_name, sc.cgpa, sc.sgpa,
-    sc.cred_earned, sc.cred_registered, sc.cred_earned_total
+    sc.cred_earned, sc.cred_registered, sc.cred_earned_total, sc.cred_registered_total
     FROM public.studentcredits sc
     join public.user u on u.id=sc.student_id
     join public.person p on p.id=u.person_id
-    where sc.sgpa > 0 and sc.cred_registered > 0 and sc.acad_session=%s
+    where sc.sgpa IS NOT NULL and sc.acad_session=%s
     and (p.degree=%s OR %s = '') and (p.year_of_entry=%s OR %s = '')
     order by p.dept_name, sc.cgpa desc
 """
@@ -568,7 +568,8 @@ generate_cgpa_sgpa = """
 generate_student_list = """
     SELECT UPPER(p.org_id) as roll_no, UPPER(u.first_name) AS FIRST_NAME,
 	UPPER(u.last_name) AS LAST_NAME, p.dept_name, p.degree, p.gender , p.category,
-    sc.cgpa, sc.sgpa,sc.cred_earned, sc.cred_registered, sc.cred_earned_total
+    sc.cgpa, sc.sgpa,sc.cred_earned, sc.cred_registered, sc.cred_earned_total,
+    sc.cred_registered_total
     FROM public.studentcredits sc
     join public.user u on u.id=sc.student_id
     join public.person p on p.id=u.person_id

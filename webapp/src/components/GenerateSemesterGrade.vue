@@ -71,7 +71,7 @@
             <tbody>
           <tr v-for="(c) in sem_grades['courses']" :key="c.id">
                 <td>{{ c.code.toUpperCase()}}</td>
-                <td>{{ c.title.toUpperCase()}}{{ c.starred ? "*" : "" }}</td>
+                <td>{{ c.title.toUpperCase()}}{{ c.starred ? "*" : "" }}{{ MARKS[c.mark] || "" }}</td>
                 <td>{{ c.credit }}</td>
                 <td>{{ c.grade.toUpperCase() }}</td>
                 <td>{{ c.passed_in }}</td>
@@ -84,10 +84,12 @@
         <div class="col-md-6">REGISTERED CREDITS: {{ sem_grades["creg"] }}</div>
         <div class="col-md-6">EARNED CREDITS (EC): {{ sem_grades["ec"] }}</div>
         <div class="col-md-6">EARNED GRADE POINTS: {{ sem_grades["pts"] }}</div>
-        <div class="col-md-6">SEMETER GRADE POINT AVERAGE (SGPA): {{ sem_grades["sgpa"] }}</div>
+        <div class="col-md-6">SEMETER GRADE POINT AVERAGE (SGPA): {{ gpa(sem_grades["sgpa"]) }}</div>
+        <div class="col-md-6">CUMULATIVE REGISTERED CREDITS: {{ sem_grades["cum_creg"] }}</div>
         <div class="col-md-6">CUMULATIVE EARNED CREDITS (CEC): {{ sem_grades["cec"] }}</div>
         <div class="col-md-6">CUMULATIVE EARNED GRADE POINTS: {{ sem_grades["cum_pts"] }}</div>
-        <div class="col-md-6">CUMULATIVE GRADE POINT AVERAGE (CGPA): {{ sem_grades["cgpa"] }}</div>
+        <div class="col-md-6">CUMULATIVE GRADE POINT AVERAGE (CGPA): {{ gpa(sem_grades["cgpa"]) }}</div>
+        <div class="col-md-6" v-if="sem_grades.backlogs && sem_grades.backlogs.length">BACKLOGS: {{ sem_grades.backlogs.join(", ") }}</div>
       </div>
        <table>
            <tr><td ><b>DATE:&nbsp;{{ sem_grades["date_issue"] }}</b></td> </tr>  
@@ -105,6 +107,8 @@ export default {
   },
   data: function () {
     return {
+      // Why a printed attempt counts in no SGPA (transcript.student_record)
+      MARKS: { REPLACED: " (replaced)", NOT_IN_SGPA: " (not in SGPA)" },
       search_crit: {
         acad_session: "",
         entry_no: "",
@@ -132,6 +136,10 @@ export default {
     }
   },
   methods: {
+    /** An SGPA or CGPA; null is N/A (no GPA credits). */
+    gpa(x) {
+      return x === null ? "N/A" : x;
+    },
   
     search() {
       let vm = this;

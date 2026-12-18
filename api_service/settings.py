@@ -38,8 +38,14 @@ def _email_valid(v):
     return type(v) is str and re.fullmatch(r"[^@\s,]+@[^@\s,]+", v) is not None
 
 
-_SCHEME_KEYS = {"name", "level", "from_session", "until_session", "grades"}
+_SCHEME_KEYS = {"name", "level", "from_session", "until_session", "grades", "repeat_policy",
+                "fails_in_cgpa", "sgpa_lock", "full_repeat_sgpa", "show_all_attempts",
+                "supplementary_cap", "rounding"}
 _GRADE_KEYS = {"grade", "points", "category", "allowed_for_audit"}
+
+
+def _points(v):
+    return type(v) in (int, float) and math.isfinite(v) and v >= 0
 
 
 def _grade_valid(g):
@@ -50,8 +56,18 @@ def _grade_valid(g):
             g["category"] in TR.GRADE_CATEGORIES and type(g["allowed_for_audit"]) is bool and
             # A grade has points exactly when it counts in the GPAs (PASS, FAIL).
             ((g["points"] is None) if g["category"] not in TR.GRADED_CATEGORIES else
-             (type(g["points"]) in (int, float) and math.isfinite(g["points"]) and
-              g["points"] >= 0)))
+             _points(g["points"])))
+
+
+def _policy_valid(s):
+    # The settings of transcript.student_record
+    r = s["rounding"]
+    return (s["repeat_policy"] in TR.REPEAT_POLICIES and
+            s["full_repeat_sgpa"] in TR.FULL_REPEAT_SGPA and
+            all(type(s[k]) is bool for k in ("fails_in_cgpa", "sgpa_lock", "show_all_attempts")) and
+            (s["supplementary_cap"] is None or _points(s["supplementary_cap"])) and
+            type(r) is dict and r.keys() == {"decimals", "method"} and
+            _int_between(0, 4)(r["decimals"]) and r["method"] in tuple(TR.ROUNDING_METHODS))
 
 
 def _grading_schemes_valid(v):
@@ -63,6 +79,7 @@ def _grading_schemes_valid(v):
         type(s["name"]) is str and s["name"].strip() and
         s["level"] in VOCAB_ATTRS["Degrees"]["level"] and
         all(c is None or (type(c) is str and c) for c in (s["from_session"], s["until_session"])) and
+        _policy_valid(s) and
         type(s["grades"]) is list and s["grades"] and all(_grade_valid(g) for g in s["grades"]) and
         len({g["grade"] for g in s["grades"]}) == len(s["grades"])
         for s in v)
@@ -95,6 +112,15 @@ def _degree_requirements_valid(v):
         for r in v)
 
 
+# The policy of a grading scheme unless set otherwise (see
+# transcript.student_record): repeats replaced by the latest attempt, fails in
+# the CGPA, SGPAs locked (a full repeat counting in the original semester once
+# unlocked), every attempt printed, no supplementary cap, 2 decimals half up.
+DEFAULT_POLICY = {"repeat_policy": "LATEST", "fails_in_cgpa": True, "sgpa_lock": True,
+                  "full_repeat_sgpa": "ORIGINAL", "show_all_attempts": True,
+                  "supplementary_cap": None, "rounding": {"decimals": 2, "method": "HALF_UP"}}
+
+
 def ten_point_scheme(level):
     """The 10-point grading scheme of a program level (UG, PG or PHD), for every
     session; the default of the grading_schemes setting."""
@@ -113,7 +139,8 @@ def ten_point_scheme(level):
                g("I", "EXCLUDED", audit=True), g("W", "EXCLUDED", audit=True),
                g("S", "EXCLUDED" if phd else "CREDIT_NO_GPA"), g("U", "EXCLUDED")]
     return {"name": f"10-point {level}", "level": level, "from_session": None,
-            "until_session": None, "grades": grades}
+            "until_session": None, "grades": grades, **DEFAULT_POLICY,
+            "rounding": dict(DEFAULT_POLICY["rounding"])}
 
 
 # key: (default, check, description)

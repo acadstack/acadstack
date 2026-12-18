@@ -125,11 +125,26 @@ def test_restored_grading_schemes_get_categories(db):
     restore_dump.convert_grading_schemes()
     settings._cache.clear()
 
-    grades = settings.get("grading_schemes")[0]["grades"]
+    converted = settings.get("grading_schemes")[0]
+    # The scheme gets the default policy settings
+    assert {k: converted[k] for k in settings.DEFAULT_POLICY} == settings.DEFAULT_POLICY
+    grades = converted["grades"]
     assert [(g["grade"], g["points"], g["category"], g["allowed_for_audit"]) for g in grades] == [
         ("A", 9, "PASS", False), ("F", 0, "FAIL", False), ("D", 4, "FAIL", False),
         ("NP", None, "CREDIT_NO_GPA", True), ("S", None, "EXCLUDED", False),
         ("SA", None, "EXCLUDED", True)]
+
+
+def test_a_scheme_from_before_the_policy_settings_gets_the_defaults(db):
+    current = dict(settings.ten_point_scheme("UG"), sgpa_lock=False)
+    old = {k: v for k, v in current.items() if k not in ("repeat_policy", "rounding")}
+    M.Setting.create(key="grading_schemes", value=[old])
+
+    restore_dump.convert_grading_schemes()
+    settings._cache.clear()
+
+    assert settings.get("grading_schemes") == [
+        dict(current, repeat_policy="LATEST", rounding={"decimals": 2, "method": "HALF_UP"})]
 
 
 def test_converting_leaves_grading_schemes_with_categories_alone(db):
