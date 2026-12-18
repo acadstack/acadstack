@@ -195,7 +195,12 @@ An **academic session** is a term, such as "Fall2026", with its calendar. The sc
 ### Creating a session
 
 1. Press **New session** on the list, then type the **Session name**: any text of up to 30 characters in your university's own style, for example `Fall2026`, `2026-I` or `Monsoon 2026-27`. The application orders sessions by their dates, never by their names.
-2. Tick **Additional session** if the term runs alongside the regular ones, such as a summer term. Leave it unticked for regular sessions.
+2. Choose its **Type**:
+   - **Regular**: a semester. Regular sessions are a student's semesters I, II, III, ...
+   - **Additional term**: a term that runs alongside the regular ones, such as a summer term or a trimester. A course taken there is a full repeat.
+   - **Supplementary exam**: a supplementary (re-)exam session for students who failed a course.
+
+   Additional terms and supplementary exams are not semesters and have no grade card; their results appear on the card of the semester before them. They are never picked as the current session.
 3. Enter the dates of each event in the list (below). The events are grouped by phase: Session, Registration, Teaching and exams, Feedback, Grades and results, and your own University events. Every built-in event, marked **\***, needs its dates unless you tick **Not held** on it. Tick it for an event this session doesn't have, such as mid-semester feedback. Its dates are then cleared, and the screen says what follows (for example "Students cannot withdraw from courses"; see the table below). Your own University events are always optional.
 4. Press **Create session** and confirm. The session then opens on its own page, and appears in the list. **Cancel** returns to the list without creating anything.
 
@@ -266,11 +271,14 @@ Choose a scheme in the **Scheme** box. For the chosen scheme you can set:
 - **From session** and **Until session**: the sessions the scheme applies to. Leave **From** blank for "from the start" and **Until** blank for "no end". The names must be sessions that exist (see [Academic Events](#5-academic-events)); only the current and next two are suggested, so type the name of an earlier session.
 - The **grade table**. For each grade:
   - **Grade**: 1 or 2 characters, in capitals.
-  - **Points**: its grade points, or blank for a grade with none.
-  - **Earns credit**: the student earns the course's credits.
-  - **In CGPA**: counted in SGPA and CGPA. A grade in the CGPA needs points and must earn credit.
-  - **Credit, no GPA**: the credits are kept out of the SGPA. Whether credit is earned is still set by **Earns credit**.
-  - **Left out of GPA**: the credits are left out of the GPA altogether (for example I or W). A grade has points exactly when neither of these two boxes is ticked: a grade without points must tick one, so that it never lowers a GPA. The default scheme ticks **Credit, no GPA** on S and NP, and **Left out of GPA** on NF, U, I and W.
+  - **Points**: its grade points. A **Pass** or **Fail** grade has points (a fail usually 0); the other categories have none.
+  - **Category**: what the grade does.
+    - **Pass**: counts in the SGPA and CGPA and earns the course's credits.
+    - **Fail**: counts in the SGPA with its points and earns no credit.
+    - **Credit, no GPA**: earns the course's credits but stays out of the SGPA and CGPA.
+    - **Left out**: earns nothing and stays out of the SGPA and CGPA.
+
+    The default scheme makes A to C- **Pass**; D **Pass**, except **Fail** for PHD; E and F **Fail**; S and NP **Credit, no GPA**, except **Left out** for S at PHD and NP at PG and PHD; and NF, U, I and W **Left out**.
   - **Audit allowed**: the grade can be given to a student auditing the course.
 
 Buttons: **Add grade**, **Copy scheme**, **Delete scheme** and, at the top, **Save**. Nothing is stored until you press **Save**.
@@ -306,7 +314,7 @@ Hiding a program, department or course type in *Lists* leaves the sets that alre
 How credits are counted:
 
 - A credit course counts once, however often it was taken, when its grade earns credit under the grading scheme. The course counts under the course type its offering is categorised as for the student (the offering's *Crediting Categorization*). If the attempt that counts was in an offering not categorised for the student, such as a repeat in a summer term, the course keeps the type of the student's latest other attempt that has one. A course without a type counts only in the total, and so does a course of a type the set does not list. Credits beyond a type's minimum do not make up for another type.
-- An audited course counts toward the audit credits when its grade earns credit (the **Earns credit** box of the grading scheme). The default scheme ticks it on NP for UG programs only. An audited course whose credits are not known counts 0.
+- An audited course counts toward the audit credits when its grade earns credit (category **Pass** or **Credit, no GPA** in the grading scheme). In the default scheme, NP earns credit for UG programs only. An audited course whose credits are not known counts 0.
 - A student's own copy counts only the results it shows.
 - When the student's program has sets but none applies to their department and batch, the row says that degree requirements are not defined for their program, department and batch. A program with no set gets no row.
 

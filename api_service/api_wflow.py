@@ -159,6 +159,10 @@ async def dates_save():
             return apiVC.error_json(bad_name)
         if not isinstance(eventdates, dict):
             return apiVC.error_json("eventDates must be an object.")
+        # Leaving kind out keeps the session's kind (REG for a new session).
+        kinds = {e["id"] for e in C.static_data_json()["SessionKinds"]}
+        if "kind" in fd and not (isinstance(fd["kind"], str) and fd["kind"] in kinds):
+            return apiVC.error_json(f"Session kind must be one of {', '.join(sorted(kinds))}.")
         # An event has a date under its own code, or a start and an end date
         # under <code>_S and <code>_E.
         allowed = {k for c in apiVC.calendar_event_labels()
@@ -175,6 +179,12 @@ async def dates_save():
                 f"Not a valid date (use the format YYYY-MM-DD) for: {', '.join(invalid)}. "
                 "Nothing was saved.")
         acs = M.AcademicSession.get_or_none(M.AcademicSession.code == session)
+        # The New session form sends create, so that it cannot change a session
+        # that already has the name.
+        if fd.get("create") and (acs or M.AcademicCalendar.select().where(
+                M.AcademicCalendar.acad_session == session).exists()):
+            return apiVC.error_json(f"Session {session} already exists. Open it from the list "
+                                    "of sessions to change it. Nothing was saved.")
         # A closed session's dates also decide its grading rules, which closing froze
         if acs and VAL.is_session_closed(session):
             return apiVC.error_json(f"Session {session} is closed; its dates cannot change.")
@@ -198,10 +208,9 @@ async def dates_save():
         with M.db.atomic():
             if not acs:
                 apiVC.save_entity(M.AcademicSession(
-                    code=session, is_additional=bool(fd.get("is_additional")),
-                    not_held_events=not_held))
-            elif "is_additional" in fd or "not_held" in fd:
-                acs.is_additional = bool(fd.get("is_additional", acs.is_additional))
+                    code=session, kind=fd.get("kind", "REG"), not_held_events=not_held))
+            elif "kind" in fd or "not_held" in fd:
+                acs.kind = fd.get("kind", acs.kind)
                 acs.not_held_events = not_held
                 apiVC.update_entity(M.AcademicSession, acs)
             ac = M.AcademicCalendar()
@@ -254,7 +263,7 @@ async def sessions_list():
         for acs in M.AcademicSession.select():
             d = dates.get(acs.code, {})
             rows.append({
-                "session": acs.code, "is_additional": bool(acs.is_additional),
+                "session": acs.code, "kind": acs.kind,
                 "start": d.get("SESSION_S", ""), "end": d.get("SESSION_E", ""),
                 "closed": d.get("SESSION_CLOSED", ""),
                 "status": _session_status(d.get("SESSION_S"), d.get("SESSION_E"),
@@ -281,7 +290,7 @@ async def dates_search():
         if not res and not acs:
             return apiVC.error_json(f"No data for {session} session.")
         obj = {"session": session, "eventDates": {r.event_code: r.event_value for r in res},
-               "is_additional": bool(acs and acs.is_additional),
+               "kind": acs.kind if acs else "REG",
                "not_held": acs.not_held_events if acs else []}
         return apiVC.ok_json(obj)
 

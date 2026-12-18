@@ -32,10 +32,10 @@ async def test_fall_2027_is_created_validated_and_current(client, auth):
     assert (await _save_session(client, "Spring 28", _days(90), _days(200)))["status"] == "OK"
     # An additional term that started earlier and overlaps Fall 2027.
     assert (await _save_session(client, "Summer 27", _days(-40), _days(10),
-                                is_additional=True))["status"] == "OK"
+                                kind="ADDITIONAL"))["status"] == "OK"
 
     assert apiVC.academic_session_valid("Fall 2027")
-    assert M.AcademicSession.get(M.AcademicSession.code == "Summer 27").is_additional
+    assert M.AcademicSession.get(M.AcademicSession.code == "Summer 27").kind == "ADDITIONAL"
     assert apiVC.current_acad_session() == "Fall 2027"
     assert set(apiVC.current_acad_session_list(sem_only=False)) == {"Fall 2027", "Summer 27"}
 
@@ -48,12 +48,34 @@ async def test_upcoming_sessions_include_additional_ones(client, auth):
     await auth.login("aca")
     await _save_session(client, "Fall 2027", _days(-30), _days(60))
     await _save_session(client, "Spring 28", _days(150), _days(250))
-    await _save_session(client, "Winter 27", _days(70), _days(100), is_additional=True)
+    await _save_session(client, "Winter 27", _days(70), _days(100), kind="ADDITIONAL")
     await _save_session(client, "Fall 2028", _days(300), _days(400))
 
     sessions = apiVC.static_data_dict()["AcademicSessions"]
     assert [s["id"] for s in sessions] == ["Fall 2027", "Winter 27", "Spring 28"]
-    assert "(additional)" in sessions[1]["value"]
+    assert "(additional term)" in sessions[1]["value"]
+    assert "(" not in sessions[2]["value"]
+
+
+async def test_a_session_is_regular_unless_given_another_kind(client, auth):
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    await _save_session(client, "Fall 2027", _days(-30), _days(60))
+    await _save_session(client, "Re-exam 27", _days(-5), _days(5), kind="SUPPLEMENTARY")
+    kinds = {a.code: a.kind for a in M.AcademicSession.select()}
+    assert kinds == {"Fall 2027": "REG", "Re-exam 27": "SUPPLEMENTARY"}
+    # Like an additional term, a supplementary exam is never the current session
+    assert apiVC.current_acad_session() == "Fall 2027"
+    assert apiVC.current_acad_session_list(sem_only=False) == ["Fall 2027", "Re-exam 27"]
+
+
+@pytest.mark.parametrize("kind", ["SUMMER", "", None, True, ["REG"]])
+async def test_an_unknown_session_kind_is_refused(client, auth, kind):
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    body = await _save_session(client, "Fall 2027", _days(-30), _days(60), kind=kind)
+    assert body["status"] == "ERROR"
+    assert M.AcademicSession.select().count() == 0
 
 
 async def test_session_names_are_checked_for_length_and_characters(client, auth):
@@ -77,15 +99,15 @@ async def test_session_can_have_a_long_name_in_its_own_style(client, auth):
     assert apiVC.current_acad_session() == name
 
 
-async def test_resaving_dates_keeps_is_additional(client, auth):
+async def test_resaving_dates_keeps_the_kind(client, auth):
     make_user("aca", role="ACA")
     await auth.login("aca")
-    await _save_session(client, "Summer 27", _days(0), _days(30), is_additional=True)
+    await _save_session(client, "Summer 27", _days(0), _days(30), kind="ADDITIONAL")
     await _save_session(client, "Summer 27", _days(1), _days(30))
-    assert M.AcademicSession.get(M.AcademicSession.code == "Summer 27").is_additional
+    assert M.AcademicSession.get(M.AcademicSession.code == "Summer 27").kind == "ADDITIONAL"
 
     res = await client.post("/acadstack/dates_search", json={"session": "Summer 27"})
-    assert (await res.get_json())["body"]["is_additional"] is True
+    assert (await res.get_json())["body"]["kind"] == "ADDITIONAL"
 
 
 def test_sessions_sort_by_start_date():
@@ -122,21 +144,21 @@ async def test_new_session_needs_start_and_end_dates(client, auth):
     assert M.AcademicCalendar.select().count() == 0
 
 
-async def test_changing_is_additional_updates_audit_fields(client, auth):
+async def test_changing_the_kind_updates_audit_fields(client, auth):
     make_user("aca", role="ACA")
     await auth.login("aca")
     await _save_session(client, "Summer 27", _days(0), _days(30))
     txn_no = M.AcademicSession.get(M.AcademicSession.code == "Summer 27").txn_no
-    await _save_session(client, "Summer 27", _days(0), _days(30), is_additional=True)
+    await _save_session(client, "Summer 27", _days(0), _days(30), kind="ADDITIONAL")
     acs = M.AcademicSession.get(M.AcademicSession.code == "Summer 27")
-    assert acs.is_additional and acs.txn_no == txn_no + 1
+    assert acs.kind == "ADDITIONAL" and acs.txn_no == txn_no + 1
 
 
 async def test_running_sessions_are_not_listed_as_upcoming(client, auth):
     make_user("aca", role="ACA")
     await auth.login("aca")
     await _save_session(client, "Fall 2027", _days(-30), _days(60))
-    await _save_session(client, "T2", _days(-1), _days(40), is_additional=True)
+    await _save_session(client, "T2", _days(-1), _days(40), kind="ADDITIONAL")
     await _save_session(client, "Spring 28", _days(90), _days(200))
     assert [s["id"] for s in apiVC.static_data_dict()["AcademicSessions"]] \
         == ["Fall 2027", "Spring 28"]
@@ -274,7 +296,7 @@ async def test_sessions_list_has_every_session_newest_first_with_status(client, 
     await _save_session(client, "Old 2026", _days(-300), _days(-200))
     await _save_session(client, "Fall 2027", _days(-30), _days(60))
     await _save_session(client, "Spring 28", _days(90), _days(200))
-    await _save_session(client, "Summer 27", _days(-10), _days(20), is_additional=True)
+    await _save_session(client, "Summer 27", _days(-10), _days(20), kind="ADDITIONAL")
     await _save_session(client, "Shut 2026", _days(-500), _days(-400))
     M.AcademicCalendar.create(acad_session="Shut 2026", event_code="SESSION_CLOSED",
                               event_value=_days(-390))
@@ -288,7 +310,7 @@ async def test_sessions_list_has_every_session_newest_first_with_status(client, 
     assert {n: r["status"] for n, r in by_name.items()} == {
         "Spring 28": "Upcoming", "Fall 2027": "Current", "Summer 27": "Current",
         "Old 2026": "Past", "Shut 2026": "Closed", "Empty 29": ""}
-    assert by_name["Summer 27"]["is_additional"] and not by_name["Fall 2027"]["is_additional"]
+    assert by_name["Summer 27"]["kind"] == "ADDITIONAL" and by_name["Fall 2027"]["kind"] == "REG"
     assert by_name["Shut 2026"]["closed"] == _days(-390)
     assert by_name["Fall 2027"]["start"] == _days(-30) and by_name["Fall 2027"]["end"] == _days(60)
 
@@ -301,11 +323,27 @@ async def test_sessions_list_needs_a_login(client):
 async def test_a_session_without_dates_opens_with_an_empty_form(client, auth):
     make_user("aca", role="ACA")
     await auth.login("aca")
-    M.AcademicSession.create(code="Empty 29", is_additional=True)
+    M.AcademicSession.create(code="Empty 29", kind="ADDITIONAL")
     res = await client.post("/acadstack/dates_search", json={"session": "Empty 29"})
     body = await res.get_json()
     assert body["status"] == "OK"
     assert body["body"] == {"session": "Empty 29", "eventDates": {},
-                            "is_additional": True, "not_held": []}
+                            "kind": "ADDITIONAL", "not_held": []}
     res = await client.post("/acadstack/dates_search", json={"session": "Nothing"})
     assert (await res.get_json())["status"] == "ERROR"
+
+
+async def test_creating_a_session_that_exists_changes_nothing(client, auth):
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    await _save_session(client, "Summer 27", _days(0), _days(30), kind="ADDITIONAL")
+    body = await _save_session(client, "Summer 27", _days(5), _days(40), kind="REG", create=True)
+    assert body["status"] == "ERROR" and "already exists" in body["body"]
+    assert M.AcademicSession.get(M.AcademicSession.code == "Summer 27").kind == "ADDITIONAL"
+    assert M.AcademicCalendar.get(acad_session="Summer 27", event_code="SESSION_S").event_value == _days(0)
+    # A session with dates but no session row exists as well
+    M.AcademicCalendar.create(acad_session="Old 26", event_code="SESSION_S", event_value=_days(-400))
+    body = await _save_session(client, "Old 26", _days(-400), _days(-300), create=True)
+    assert body["status"] == "ERROR" and not M.AcademicSession.get_or_none(code="Old 26")
+    # A new name is created as before
+    assert (await _save_session(client, "Fall 2027", _days(50), _days(150), create=True))["status"] == "OK"

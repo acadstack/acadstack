@@ -196,7 +196,7 @@ All reports are under *Reports*. You see the ones your role may use. Most have a
 
 **Grade cards and transcripts.** Both are A4 PDFs. Besides the two reports above, a student's record also has a **Grade sheet** button per session and a **Transcript** button. They are built the same way:
 
-- The student's regular sessions in which they had a credit course are their semesters I, II, III, ... in date order. Additional sessions (summer terms, re-exams) are not semesters and have no grade card.
+- The student's regular sessions in which they had a credit course are their semesters I, II, III, ... in date order. Additional terms (such as summer) and supplementary exams are not semesters and have no grade card.
 - Each course appears once, in the semester it was first taken. If it was taken more than once, it shows the last attempt that earned credit (else the last attempt), marked `*`, and *Passed in* gives that attempt's session. A semester's SGPA counts that grade, so a semester's card changes when a backlog is cleared later. The record on screen and the other reports still count every attempt in its own session, so their SGPA and CGPA can differ from the card's.
 - *Passed in* prints the session as it is named: name sessions as you want them printed, such as `2024-2025 (II REG)` or `SUMMER TERM 2026`.
 - The year of study is the semester divided by the `terms_per_year` setting, rounded up.

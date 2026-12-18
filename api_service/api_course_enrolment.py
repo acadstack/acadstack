@@ -338,7 +338,7 @@ def get_student_courses_perf_filtered(stu, include_attendance,
     held = result_holds(stu) if held is None else held
     fb_pending = feedback_pending_sessions(stu) if fb_pending is None else fb_pending
     additional = {r.code for r in DB.AcademicSession.select(DB.AcademicSession.code).where(
-        (DB.AcademicSession.code << acad_sessions) & (DB.AcademicSession.is_additional == True))}
+        (DB.AcademicSession.code << acad_sessions) & (DB.AcademicSession.kind != "REG"))}
     for ad in acad_sessions:
         sess = enrol_data[ad]
         # Additional sessions (summer terms, re-exams, ...) have no grade card
@@ -459,7 +459,7 @@ async def get_passed_courses(user_id):
                 if se.enrol_status != "ENRO" or se.enrol_type not in TR.CREDIT_ENROL_TYPES:
                     continue
                 rule = rules[se.course_offering.acad_session].get(se.grade.strip().upper(), {})
-                if rule.get("earns_credit"):
+                if TR.earns_credit(rule):
                     res.append(se.course_offering.course.code)
 
             records = {}

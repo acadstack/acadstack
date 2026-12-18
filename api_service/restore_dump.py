@@ -11,15 +11,19 @@ instance may not match the current schema. This script:
    the columns both tables share;
 4. adds the baseline's seed rows (roles, role grants, lists) that the old
    data lacks. Old rows win where both have one. Permissions come only from
-   the baseline, because the code defines them.
+   the baseline, because the code defines them;
+5. converts settings whose stored shape has changed (``convert_grading_schemes``).
 
-Steps 2 to 4 run in one transaction. If any of them fails, the database is
+Steps 2 to 5 run in one transaction. If any of them fails, the database is
 left holding the dump just as it was loaded, in ``public``.
 
 The script will not drop data without telling you. It stops if a legacy
 table with rows no longer exists, if a dropped column holds values, or if a
-new NOT NULL column has no default. Handle a new column in ``FILL``, and
-anything bigger with code here. A type change or a new constraint that the
+new NOT NULL column has no default. It also stops if a grade of the
+grading_schemes setting has old flags that no grade category matches, since
+converting it would change how the grade counts in the GPAs. Handle a new
+column in ``FILL`` (and, if its values come from a dropped column, name that
+column in ``CARRIED``), and anything bigger with code here. A type change or a new constraint that the
 old data breaks makes the copy fail as well.
 
 Only the database is restored. Uploaded files live on disk, not in the dump.
@@ -42,11 +46,22 @@ import models as M
 # Values for new columns that the old data lacks, as SQL expressions over the
 # legacy row: {table: {column: expression}}, e.g.
 #   {"studentattendance": {"class_type": "'L'"}}
-# Only needed when the legacy table has rows.
-FILL: dict[str, dict[str, str]] = {}
+# Only needed when the legacy table has rows; a dump that already has the
+# column keeps its own values.
+FILL: dict[str, dict[str, str]] = {
+    "academicsession": {"kind": "CASE WHEN is_additional THEN 'ADDITIONAL' ELSE 'REG' END"},
+}
+
+# Dropped columns whose values a FILL expression carries into a new column:
+# {table: {column}}. Their values are not lost, so they don't stop the restore.
+CARRIED: dict[str, set[str]] = {"academicsession": {"is_additional"}}
 
 # The migrations own these tables; their legacy copies are not restored.
 NOT_RESTORED = {"schema_migrations", "permission"}
+
+# The flags each grade of the grading_schemes setting had before grades got a
+# category (settings._GRADE_KEYS).
+_OLD_GRADE_FLAGS = {"earns_credit", "in_cgpa", "credit_without_gpa", "excluded_from_gpa"}
 
 
 def _q(name: str) -> str:
@@ -99,7 +114,7 @@ def _check(old: dict, new: dict) -> list[str]:
         if table not in new:
             problems.append(f"{table}: the table is gone, but the dump has rows in it")
             continue
-        for column in old_cols.keys() - new[table].keys():
+        for column in old_cols.keys() - new[table].keys() - CARRIED.get(table, set()):
             if _rows(f"SELECT EXISTS (SELECT 1 FROM legacy.{_q(table)} WHERE {_q(column)} IS NOT NULL)")[0][0]:
                 problems.append(f"{table}.{column}: the column is gone, but the dump has values in it")
         for column, (nullable, has_default) in new[table].items():
@@ -146,7 +161,7 @@ def copy_legacy_data() -> list[tuple]:
         if table not in old:
             continue
         values = {c: _q(c) for c in new[table] if c in old[table]}
-        values.update(FILL.get(table, {}))
+        values.update({c: e for c, e in FILL.get(table, {}).items() if c not in old[table]})
         cols = ", ".join(_q(c) for c in values)
         copied[table] = M.db.execute_sql(
             f"INSERT INTO public.{_q(table)} ({cols}) "
@@ -168,6 +183,54 @@ def copy_legacy_data() -> list[tuple]:
     # Legacy tables that are gone; _check made sure they are empty.
     report += [(t, 0, "dropped", 0) for t in sorted(old.keys() - new.keys())]
     return report
+
+
+def _old_grade_to_category(grade: dict) -> dict | None:
+    """A grade of the grading_schemes setting with the old flags, as a grade
+    with a category; None if no category has the same effect on the GPAs.
+    For example, a grade with points that earned credit but was not in_cgpa
+    kept its credits in the CGPA without its points, and one without points
+    that earned credit but was not credit_without_gpa did the same."""
+    graded, earns = grade["points"] is not None, grade["earns_credit"]
+    without_gpa = grade["credit_without_gpa"] or grade["excluded_from_gpa"]
+    if graded and not without_gpa and grade["in_cgpa"] == earns:
+        category = "PASS" if earns else "FAIL"
+    elif not graded and not grade["in_cgpa"] and (grade["credit_without_gpa"] or not earns):
+        # A grade without points stays out of the GPAs, whichever of the two
+        # flags it has.
+        category = "CREDIT_NO_GPA" if earns else "EXCLUDED"
+    else:
+        return None
+    return {"grade": grade["grade"], "points": grade["points"], "category": category,
+            "allowed_for_audit": grade["allowed_for_audit"]}
+
+
+def convert_grading_schemes():
+    """Gives the grades of a restored grading_schemes setting their category,
+    if they still have the old flags; otherwise the setting would fail its
+    check and the default schemes would be used instead. Raises RuntimeError,
+    changing nothing, if a grade's flags match no category."""
+    row = M.Setting.get_or_none(M.Setting.key == "grading_schemes")
+    if row is None or not any(_OLD_GRADE_FLAGS <= g.keys() for s in row.value for g in s["grades"]):
+        return
+    schemes, problems = [], []
+    for scheme in row.value:
+        grades = []
+        for g in scheme["grades"]:
+            if _OLD_GRADE_FLAGS <= g.keys():
+                converted = _old_grade_to_category(g)
+                if converted is None:
+                    flags = ", ".join(f"{f}={g[f]}" for f in sorted(_OLD_GRADE_FLAGS))
+                    problems.append(f"{scheme['name']}, grade {g['grade']}: points={g['points']}, {flags}")
+                g = converted
+            grades.append(g)
+        schemes.append(dict(scheme, grades=grades))
+    if problems:
+        raise RuntimeError(
+            "These grades of the grading_schemes setting match no grade category, so converting "
+            "them would change how they count in the GPAs. Correct them in the dump and restore "
+            "again:\n  " + "\n  ".join(problems))
+    M.Setting.update(value=schemes).where(M.Setting.id == row.id).execute()
 
 
 def _pg_env(cfg: dict) -> dict:
@@ -196,6 +259,7 @@ def restore(cfg: dict, dump_path: str) -> list[tuple]:
         M.db.execute_sql("ALTER SCHEMA public RENAME TO legacy; CREATE SCHEMA public")
         migrate.apply_migrations()
         report = copy_legacy_data()
+        convert_grading_schemes()
         M.db.execute_sql("DROP SCHEMA legacy CASCADE")
     return report
 

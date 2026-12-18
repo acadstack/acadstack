@@ -98,6 +98,11 @@
         {"id": "WTH", "value": "Withdrawan"},
         {"id": "MDL", "value": "Medical/Semster Break"}
     ],
+    "SessionKinds": [
+        {"id": "REG", "value": "Regular"},
+        {"id": "ADDITIONAL", "value": "Additional term"},
+        {"id": "SUPPLEMENTARY", "value": "Supplementary exam"}
+    ],
     "EvalItems": [
         {"id": "hwa", "value": "Homework/Assignments"},
         {"id": "qui", "value": "Quizzes"},

@@ -7,6 +7,7 @@ import pytest
 import migrate
 import models as M
 import restore_dump
+import settings
 from conftest import _load_test_config, enrol, make_offering, make_user
 
 pytestmark = pytest.mark.skipif(not (shutil.which("pg_dump") and shutil.which("psql")),
@@ -90,3 +91,72 @@ def test_restore_stops_rather_than_lose_data(old_dump):
     assert _schemas() == {"public"}
     assert "class_type" not in _attendance_columns()
     assert M.User.select().where(M.User.login_id == "stu1").exists()
+
+
+def test_restore_carries_the_additional_flag_into_the_session_kind(old_dump, monkeypatch):
+    M.AcademicSession.create(code="SUMMER 26")
+    cfg, path = old_dump(
+        "ALTER TABLE public.academicsession DROP COLUMN kind;"
+        "ALTER TABLE public.academicsession ADD COLUMN is_additional boolean NOT NULL DEFAULT false;"
+        "UPDATE public.academicsession SET is_additional = (code = 'SUMMER 26');")
+    monkeypatch.setattr(restore_dump, "FILL", dict(restore_dump.FILL,
+                                                   studentattendance={"class_type": "'L'"}))
+
+    restore_dump.restore(cfg, path)
+
+    kinds = {a.code: a.kind for a in M.AcademicSession.select()}
+    assert kinds["SUMMER 26"] == "ADDITIONAL"
+    assert set(kinds.values()) == {"REG", "ADDITIONAL"}
+
+
+def _old(grade, points, earns, cgpa=False, wo_gpa=False, excl=False, audit=False):
+    return {"grade": grade, "points": points, "earns_credit": earns, "in_cgpa": cgpa,
+            "credit_without_gpa": wo_gpa, "excluded_from_gpa": excl, "allowed_for_audit": audit}
+
+
+def test_restored_grading_schemes_get_categories(db):
+    # The old flags, as a dump from before grade categories holds them
+    old = [{"name": "UG", "level": "UG", "from_session": None, "until_session": None, "grades": [
+        _old("A", 9, True, cgpa=True), _old("F", 0, False), _old("D", 4, False),
+        _old("NP", None, True, wo_gpa=True, audit=True), _old("S", None, False, wo_gpa=True),
+        _old("SA", None, False, wo_gpa=True, excl=True, audit=True)]}]
+    M.Setting.create(key="grading_schemes", value=old)
+
+    restore_dump.convert_grading_schemes()
+    settings._cache.clear()
+
+    grades = settings.get("grading_schemes")[0]["grades"]
+    assert [(g["grade"], g["points"], g["category"], g["allowed_for_audit"]) for g in grades] == [
+        ("A", 9, "PASS", False), ("F", 0, "FAIL", False), ("D", 4, "FAIL", False),
+        ("NP", None, "CREDIT_NO_GPA", True), ("S", None, "EXCLUDED", False),
+        ("SA", None, "EXCLUDED", True)]
+
+
+def test_converting_leaves_grading_schemes_with_categories_alone(db):
+    schemes = settings.SETTINGS["grading_schemes"][0]
+    settings.save("grading_schemes", schemes)
+    upd_ts = M.Setting.get(M.Setting.key == "grading_schemes").upd_ts
+
+    restore_dump.convert_grading_schemes()
+
+    row = M.Setting.get(M.Setting.key == "grading_schemes")
+    assert row.value == schemes and row.upd_ts == upd_ts
+
+
+@pytest.mark.parametrize("grade", [
+    # Its credits counted in the CGPA, its points did not
+    _old("P", 6, True),
+    # Earned credit without points that stayed in the CGPA's credits
+    _old("X", None, True, excl=True),
+    # Flags the old check refused
+    _old("Q", 6, False, cgpa=True), _old("R", 6, True, cgpa=True, wo_gpa=True),
+    _old("T", None, True, cgpa=True, wo_gpa=True)])
+def test_grades_whose_meaning_would_change_are_refused(db, grade):
+    old = [{"name": "UG", "level": "UG", "from_session": None, "until_session": None,
+            "grades": [_old("A", 9, True, cgpa=True), grade]}]
+    M.Setting.create(key="grading_schemes", value=old)
+
+    with pytest.raises(RuntimeError, match=f"UG, grade {grade['grade']}: points="):
+        restore_dump.convert_grading_schemes()
+
+    assert M.Setting.get(M.Setting.key == "grading_schemes").value == old

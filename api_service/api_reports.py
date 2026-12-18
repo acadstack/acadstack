@@ -58,7 +58,7 @@ def __get_total_credits_data(form_data):
     exclude_course = form_data.get("exclude_course") or ""
     cursor = DB.db.execute_sql(C.sql_by_id("credits_earned_report"),
                             [
-                                *apiVC.graded_rows("earns_credit"),
+                                *apiVC.credit_earning_rows(),
                                 str(exclude_course),
                                 str(entry_year), str(entry_year),
                                 str(degree), str(degree),
@@ -144,7 +144,7 @@ def __get_earned_credit_data(form_data):
                              str(degree), str(degree),
                              str(dept_name), str(dept_name),
                              str(acad_session), str(acad_session),
-                             *apiVC.graded_rows("earns_credit"),
+                             *apiVC.credit_earning_rows(),
                              str(course_type), str(course_type),
                              int(min_cr), int(max_cr)])
     data = []

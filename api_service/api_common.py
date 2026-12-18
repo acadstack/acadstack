@@ -359,13 +359,14 @@ def allowed_grades(rules, enrol_type):
                            if enrol_type != "A" or r["allowed_for_audit"]]
 
 
-def graded_rows(flag):
-    """Every (level, session, grade) whose rule has the flag, such as
-    earns_credit, as three lists for SQL: (level, session, grade) IN
-    (SELECT * FROM unnest(levels, sessions, grades))."""
+def credit_earning_rows():
+    """Every (level, session, grade) whose grade earns credit, as three lists
+    for SQL: (level, session, grade) IN (SELECT * FROM unnest(levels,
+    sessions, grades))."""
     schemes, order = ST.get("grading_schemes"), session_order()
     rows = [(lvl, s, g) for lvl in VOCAB_ATTRS["Degrees"]["level"] for s in order
-            for g, e in (TR.resolve_scheme(schemes, lvl, s, order) or {}).items() if e[flag]]
+            for g, e in (TR.resolve_scheme(schemes, lvl, s, order) or {}).items()
+            if TR.earns_credit(e)]
     return [list(x) for x in zip(*rows)] or [[], [], []]
 
 
@@ -810,10 +811,10 @@ def __acad_sessions_nearby():
         cas, start_dt, end_dt = cas_list[0]
         sessions.append({"id": cas, "value": f"current session ({start_dt} to {end_dt})"})
     cursor = C.db.execute_sql(C.sql_by_id("upcoming_sessions"))
-    for (code, is_additional), label in zip(cursor.fetchall(),
-                                            ["upcoming session", "next session"]):
-        if is_additional:
-            label += " (additional)"
+    kinds = {e["id"]: e["value"] for e in _workflow_lists()["SessionKinds"]}
+    for (code, kind), label in zip(cursor.fetchall(), ["upcoming session", "next session"]):
+        if kind != "REG":
+            label += f" ({kinds.get(kind, kind).lower()})"
         sessions.append({"id": code, "value": label})
     return sessions
 

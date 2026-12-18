@@ -13,7 +13,7 @@ current_acad_sessions="""
     JOIN
         public.academicsession s ON s.code = c1.acad_session
     WHERE 
-        (NOT s.is_additional OR NOT %s)
+        (s.kind = 'REG' OR NOT %s)
         AND c1.event_code = 'SESSION_S'
         AND c2.event_code = 'SESSION_E'
         AND CURRENT_DATE BETWEEN c1.event_value::date AND c2.event_value::date
@@ -22,7 +22,7 @@ current_acad_sessions="""
 
 # The next two sessions starting after today, earliest first.
 upcoming_sessions="""
-    SELECT s.code, s.is_additional
+    SELECT s.code, s.kind
     FROM public.academiccalendar c
     JOIN public.academicsession s ON s.code = c.acad_session
     WHERE c.event_code = 'SESSION_S' AND c.event_value::date > CURRENT_DATE

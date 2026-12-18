@@ -143,7 +143,7 @@ def _semester_view(stu, enrol_type, hide_undeclared):
 def _not_a_semester(acad_session):
     """Why a session has no grade card, if it is an additional one."""
     acs = DB.AcademicSession.get_or_none(DB.AcademicSession.code == acad_session)
-    if acs and acs.is_additional:
+    if acs and acs.kind != "REG":
         return (f"Grade cards are issued per semester: the results of {acad_session} "
                 "appear on the card of the semester each course belongs to.")
     return None
@@ -582,7 +582,7 @@ async def download_catwise_earned_credits(acad_session,degree,dept_name,course_t
                             str(degree), str(degree),
                             str(dept_name), str(dept_name),
                             str(acad_session), str(acad_session),
-                            *apiVC.graded_rows("earns_credit"),
+                            *apiVC.credit_earning_rows(),
                             str(course_type), str(course_type),
                             int(min_credits), int(max_credits)])
 
