@@ -10,17 +10,17 @@ import transcript as TR
 from conftest import enrol, json_of, make_offering, make_user
 
 
-def _g(grade, points=None, earns=False, cgpa=False, excl=False):
-    return {"grade": grade, "points": points, "earns_credit": earns, "in_cgpa": cgpa,
-            "credit_without_gpa": False, "excluded_from_gpa": excl}
+def _g(grade, category, points=None):
+    return {"grade": grade, "points": points, "category": category,
+            "allowed_for_audit": False}
 
 
 # The scale behind the institute's sample grade card and transcript, which do
 # not show grade points: A=9, B=8, C=7, D=6, P=5, with SA earning no credit and
 # left out of the SGPA, reproduces every semester's SGPA and the CGPA they print.
 SAMPLE_RULES = {g["grade"]: g for g in (
-    _g("A", 9, True, True), _g("B", 8, True, True), _g("C", 7, True, True),
-    _g("D", 6, True, True), _g("P", 5, True, True), _g("F", 0), _g("SA", excl=True))}
+    _g("A", "PASS", 9), _g("B", "PASS", 8), _g("C", "PASS", 7), _g("D", "PASS", 6),
+    _g("P", "PASS", 5), _g("F", "FAIL", 0), _g("SA", "EXCLUDED"))}
 
 S1, S2, SUMMER, S3 = ("2022-2023 (I REG)", "2022-2023 (II REG)", "SUMMER TERM S2 2023",
                       "2023-2024 (I REG)")
@@ -114,7 +114,7 @@ def _days(n):
 
 
 def _session(code, start, additional=False):
-    M.AcademicSession.create(code=code, is_additional=additional)
+    M.AcademicSession.create(code=code, kind="ADDITIONAL" if additional else "REG")
     M.AcademicCalendar.create(acad_session=code, event_code="SESSION_S", event_value=start)
 
 

@@ -89,10 +89,13 @@ class StudentAdvisor(BaseModel):
 
 class AcademicSession(BaseModel):
     """A session created on Academic Events; its dates are in AcademicCalendar.
-    Additional sessions (e.g. trimesters, summer) overlap the regular ones and
-    are never picked as the current session."""
+    Its kind (the SessionKinds list of static_data.json) is REG for a regular
+    semester, ADDITIONAL for a term such as summer or a trimester (a course
+    taken there is a full repeat), or SUPPLEMENTARY for a supplementary
+    (re-)exam. Sessions that are not REG overlap the regular ones, have no
+    grade card and are never picked as the current session."""
     code = ORM.CharField(max_length=30, unique=True)
-    is_additional = ORM.BooleanField(default=False)
+    kind = ORM.CharField(max_length=13, default="REG")
     # Codes of the workflow events this session does not hold; they have no dates.
     not_held_events = BinaryJSONField(default=list)
 

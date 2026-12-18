@@ -167,13 +167,13 @@ async def test_invalid_schemes_are_refused(client, sup, value):
 
 
 @pytest.mark.parametrize("change", [
-    {"points": -1}, {"points": float("inf")},
-    {"earns_credit": False}, {"points": None},
-    {"credit_without_gpa": True}, {"excluded_from_gpa": True},
-    {"points": None, "in_cgpa": False},
-], ids=["negative points", "infinite points", "in CGPA without credit",
-        "in CGPA without points", "points without GPA", "points excluded from GPA",
-        "no points but in the GPA"])
+    {"points": -1}, {"points": float("inf")}, {"points": None},
+    {"category": "GOOD"}, {"category": None},
+    {"category": "CREDIT_NO_GPA"}, {"category": "EXCLUDED"},
+    {"allowed_for_audit": 1}, {"earns_credit": True},
+], ids=["negative points", "infinite points", "pass without points",
+        "unknown category", "no category", "points with credit but no GPA",
+        "points on an excluded grade", "audit flag not a boolean", "old flag key"])
 async def test_inconsistent_grades_are_refused(client, sup, change):
     s = ten_point_scheme("UG")
     s["grades"][0].update(change)

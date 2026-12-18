@@ -13,6 +13,22 @@ from common import AcadStackException
 # Enrolment types that earn credit
 CREDIT_ENROL_TYPES = ("C", "CM", "CC")
 
+# What a grade of a grading scheme does (its category):
+# PASS: has points, counts in the GPAs and earns credit;
+# FAIL: has points (usually 0), counts in the SGPA and earns no credit;
+# CREDIT_NO_GPA: no points, earns credit but stays out of the GPAs (S, NP);
+# EXCLUDED: no points, earns nothing and stays out of the GPAs (U, NF, I, W).
+GRADE_CATEGORIES = ("PASS", "FAIL", "CREDIT_NO_GPA", "EXCLUDED")
+# The categories whose grades have points
+GRADED_CATEGORIES = ("PASS", "FAIL")
+
+
+def earns_credit(rule):
+    """Whether a grade rule (an entry of a grading scheme, or {} for a grade
+    the scheme doesn't have) earns the course credits."""
+    return rule.get("category") in ("PASS", "CREDIT_NO_GPA")
+
+
 def sort_sessions(acad_sessions, start_dates):
     """The sessions in order of their start dates ({session: ISO date}); sessions
     without a start date go last, by name."""
@@ -60,44 +76,44 @@ def course_credits(course):
 def _credit_totals(courses, rules):
     """The credit and point sums behind the SGPA and CGPA of course rows, under
     the grade rules ({grade: entry} of a grading scheme) of their session."""
-    ec, s_ec, pts_sgpa, pts_cgpa, u_ec = 0, 0, 0, 0, 0
-    creg, creg_wo_audit, wo_gpa = 0, 0, 0
+    ec, s_ec, pts_sgpa, pts_cgpa = 0, 0, 0, 0
+    creg, creg_wo_audit, out_of_gpa = 0, 0, 0
     for c in courses:
         # Take only confirmed enrolments in finished courses
         if c["enrol_status"] != "ENRO":
             continue
 
         cc = course_credits(c)
-        is_credit_course = c["enrol_type"] in CREDIT_ENROL_TYPES
         # Total registered credits
         creg += cc
-        if is_credit_course:
-            creg_wo_audit += cc
+        # Only credit courses count towards the GPAs and earned credits
+        if c["enrol_type"] not in CREDIT_ENROL_TYPES:
+            continue
+        creg_wo_audit += cc
 
         # Rule of the grade secured in this course; a grade the scheme doesn't
         # have (such as NA, not graded yet) has no points and earns nothing.
         rule = rules.get(c["grade"], {})
+        category = rule.get("category")
 
-        # Only credit courses count towards the GPAs. Credit without a GPA
-        # leaves the SGPA; it leaves the CGPA only if it was earned.
-        if rule.get("credit_without_gpa") and is_credit_course:
-            wo_gpa += cc
-            if rule.get("earns_credit"):
-                s_ec += cc
-        if rule.get("excluded_from_gpa") and is_credit_course:
-            u_ec += cc
-        if rule.get("earns_credit") and is_credit_course:
+        # A grade without points leaves the SGPA; earned credit without a GPA
+        # also leaves the CGPA.
+        if category in ("CREDIT_NO_GPA", "EXCLUDED"):
+            out_of_gpa += cc
+        if earns_credit(rule):
             ec += cc
+            if category == "CREDIT_NO_GPA":
+                s_ec += cc
 
-        if rule.get("points") is not None and is_credit_course:
+        if category in GRADED_CATEGORIES:
             pts_sgpa += rule["points"] * cc
-            if rule["in_cgpa"]:
+            if category == "PASS":
                 pts_cgpa += rule["points"] * cc
         else:
             logging.debug(f"Points not mapped for grade {c['grade']}!")
 
     return {"ec": ec, "s_ec": s_ec, "pts_sgpa": pts_sgpa, "pts_cgpa": pts_cgpa,
-            "creg": creg, "creg_sgpa": (creg_wo_audit - wo_gpa) - u_ec}
+            "creg": creg, "creg_sgpa": creg_wo_audit - out_of_gpa}
 
 
 def _ratio(points, credits):
@@ -195,7 +211,7 @@ def requirement_status(req, rows, courses_of, rules):
     audited = {c["code"]: _audit_credits(c) for s, courses in courses_of.items()
                for c in courses
                if c["enrol_type"] == "A" and c["enrol_status"] == "ENRO" and
-               rules[s].get(c["grade"], {}).get("earns_credit")}
+               earns_credit(rules[s].get(c["grade"], {}))}
     status = {
         "total": _line(req["min_total_credits"], sum(r["credit"] for r in earned)),
         "audit": _line(req["min_audit_credits"], sum(audited.values())),
@@ -248,8 +264,8 @@ def semester_view(sessions, courses_of, additional, rules):
         before = sessions[:sessions.index(session) + 1]
         return next((semester_of[s] for s in reversed(before) if s in semester_of), 1)
 
-    def earns_credit(session, course):
-        return bool(rules[session].get(course["grade"], {}).get("earns_credit"))
+    def passed(session, course):
+        return earns_credit(rules[session].get(course["grade"], {}))
 
     attempts = {}
     for s, c in rows:
@@ -258,11 +274,11 @@ def semester_view(sessions, courses_of, additional, rules):
 
     by_semester = {}
     for tries in attempts.values():
-        passed = [t for t in tries if earns_credit(*t)]
-        session, course = (passed or tries)[-1]
+        cleared = [t for t in tries if passed(*t)]
+        session, course = (cleared or tries)[-1]
         by_semester.setdefault(semester_for(tries[0][0]), []).append(
             {**course, "credit": course_credits(course), "passed_in": session,
-             "starred": len(tries) > 1, "cleared": bool(passed),
+             "starred": len(tries) > 1, "cleared": bool(cleared),
              "totals": _credit_totals([course], rules[session])})
 
     semesters, cum = [], {"ec": 0, "s_ec": 0, "pts_cgpa": 0}

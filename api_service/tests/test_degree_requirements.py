@@ -44,9 +44,8 @@ def test_no_set_for_another_program_or_without_an_entry_year():
 # ---- how far a record meets a set ----
 
 S1, S2 = "S1", "S2"
-RULES = {s: dict(SAMPLE_RULES, NP={"grade": "NP", "points": None, "earns_credit": True,
-                                   "in_cgpa": False, "credit_without_gpa": False,
-                                   "excluded_from_gpa": False})
+RULES = {s: dict(SAMPLE_RULES, NP={"grade": "NP", "points": None, "category": "CREDIT_NO_GPA",
+                                   "allowed_for_audit": True})
          for s in (S1, S2)}
 
 

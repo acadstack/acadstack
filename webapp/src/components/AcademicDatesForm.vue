@@ -16,7 +16,7 @@ created. Closing the session is a separate step at the bottom of the page.
             <template v-if="isCreate">New academic session</template>
             <template v-else>
                 {{ acad_dates.session }}
-                <span v-if="acad_dates.is_additional" class="badge bg-info text-dark ms-2">Additional</span>
+                <span v-if="acad_dates.kind && acad_dates.kind != 'REG'" class="badge bg-info text-dark ms-2">{{ labelFor(SD.SessionKinds, acad_dates.kind) }}</span>
                 <span v-if="closedOn" class="badge bg-secondary ms-2">Closed on {{ closedOn }}</span>
             </template>
         </h5>
@@ -38,11 +38,14 @@ created. Closing the session is a separate step at the bottom of the page.
                     <div v-if="!v$.acad_dates.session.required && v$.acad_dates.session.$dirty"
                         class="text-danger">Session name is required</div>
                 </div>
-                <label>
-                    <input type="checkbox" class="form-check-input me-1" :disabled="viewOnly"
-                        v-model="acad_dates.is_additional" />
-                    Additional session (overlaps the regular terms, e.g. summer)
-                </label>
+                <label for="session-kind" class="form-label">Type</label>
+                <select id="session-kind" class="form-select w-auto" :disabled="viewOnly" v-model="acad_dates.kind">
+                    <option v-for="k in SD.SessionKinds" :key="k.id" :value="k.id">{{ k.value }}</option>
+                </select>
+                <div class="form-text">
+                    A regular session is a semester. An additional term (e.g. summer) and a supplementary exam
+                    overlap the regular sessions; a course taken in an additional term is a full repeat.
+                </div>
                 <div v-if="!viewOnly" class="mt-3">
                     <label for="copy-from" class="form-label mb-1">Fill the dates from another session (optional)</label>
                     <div class="input-group w-auto">
@@ -146,9 +149,8 @@ function addDays(iso, days) {
     return new Date(Date.parse(iso + "T00:00:00Z") + days * DAY_MS).toISOString().slice(0, 10);
 }
 
-// is_additional is left out until set, so that saving keeps the stored flag.
 function emptyDates() {
-    return { session: "", eventDates: {}, not_held: [] };
+    return { session: "", kind: "REG", eventDates: {}, not_held: [] };
 }
 
 export default {
@@ -283,7 +285,7 @@ export default {
     methods: {
         formState() {
             const d = this.acad_dates;
-            return JSON.stringify([d.session, d.eventDates, d.not_held, !!d.is_additional]);
+            return JSON.stringify([d.session, d.eventDates, d.not_held, d.kind]);
         },
         loadSessionList() {
             this.doHttp(true, "sessions_list", null, (body) => this.allSessions = body,
@@ -385,7 +387,7 @@ export default {
                 }
             }
             return { session: this.acad_dates.session, eventDates,
-                is_additional: this.acad_dates.is_additional, not_held: this.acad_dates.not_held };
+                kind: this.acad_dates.kind, not_held: this.acad_dates.not_held };
         },
         // Loads the session being opened. A session that can't be loaded sends the user back to the list.
         load() {

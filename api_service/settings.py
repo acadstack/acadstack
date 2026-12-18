@@ -11,6 +11,7 @@ import re
 
 import common as C
 import models as M
+import transcript as TR
 
 
 def _int_between(lo, hi):
@@ -38,23 +39,19 @@ def _email_valid(v):
 
 
 _SCHEME_KEYS = {"name", "level", "from_session", "until_session", "grades"}
-_GRADE_FLAGS = {"earns_credit", "in_cgpa", "credit_without_gpa", "excluded_from_gpa",
-                "allowed_for_audit"}
+_GRADE_KEYS = {"grade", "points", "category", "allowed_for_audit"}
 
 
 def _grade_valid(g):
     # Grades are stored in a 2-character column, upper case as uploaded.
-    return (type(g) is dict and g.keys() == {"grade", "points"} | _GRADE_FLAGS and
+    return (type(g) is dict and g.keys() == _GRADE_KEYS and
             type(g["grade"]) is str and 1 <= len(g["grade"]) <= 2 and
             g["grade"] == g["grade"].strip().upper() and g["grade"] != C.NO_GRADE and
-            (g["points"] is None or (type(g["points"]) in (int, float) and
-                                     math.isfinite(g["points"]) and g["points"] >= 0)) and
-            all(type(g[f]) is bool for f in _GRADE_FLAGS) and
-            # A grade counted in the CGPA has points and earns credit. A grade
-            # has points exactly when it counts in the GPAs: one without is
-            # kept out of them (credit without GPA, or excluded from GPA).
-            (not g["in_cgpa"] or (g["points"] is not None and g["earns_credit"])) and
-            (g["points"] is None) == (g["credit_without_gpa"] or g["excluded_from_gpa"]))
+            g["category"] in TR.GRADE_CATEGORIES and type(g["allowed_for_audit"]) is bool and
+            # A grade has points exactly when it counts in the GPAs (PASS, FAIL).
+            ((g["points"] is None) if g["category"] not in TR.GRADED_CATEGORIES else
+             (type(g["points"]) in (int, float) and math.isfinite(g["points"]) and
+              g["points"] >= 0)))
 
 
 def _grading_schemes_valid(v):
@@ -101,22 +98,20 @@ def _degree_requirements_valid(v):
 def ten_point_scheme(level):
     """The 10-point grading scheme of a program level (UG, PG or PHD), for every
     session; the default of the grading_schemes setting."""
-    def g(grade, points=None, earns=False, cgpa=False, wo_gpa=False, excl=False,
-          audit=False):
-        return {"grade": grade, "points": points, "earns_credit": earns,
-                "in_cgpa": cgpa, "credit_without_gpa": wo_gpa,
-                "excluded_from_gpa": excl, "allowed_for_audit": audit}
+    def g(grade, category, points=None, audit=False):
+        return {"grade": grade, "points": points, "category": category,
+                "allowed_for_audit": audit}
     phd = level == "PHD"
-    grades = [g(x, p, earns=True, cgpa=True) for x, p in
+    grades = [g(x, "PASS", p) for x, p in
               (("A", 10), ("A-", 9), ("B", 8), ("B-", 7), ("C", 6), ("C-", 5))]
-    # PhD students earn no credit for D, and none for S (which still has no GPA);
-    # only UG students earn credit for NP. NP and NF, like S and U, stay out of
-    # the GPAs, also on a credit enrolment.
-    grades += [g("D", 4, earns=not phd, cgpa=not phd), g("E", 2), g("F", 0),
-               g("NP", earns=level == "UG", wo_gpa=True, audit=True),
-               g("NF", excl=True, audit=True),
-               g("I", excl=True, audit=True), g("W", excl=True, audit=True),
-               g("S", earns=not phd, wo_gpa=True), g("U", excl=True)]
+    # PhD students fail with D and earn no credit for S; only UG students earn
+    # credit for NP. NP and NF, like S and U, stay out of the GPAs, also on a
+    # credit enrolment.
+    grades += [g("D", "FAIL" if phd else "PASS", 4), g("E", "FAIL", 2), g("F", "FAIL", 0),
+               g("NP", "CREDIT_NO_GPA" if level == "UG" else "EXCLUDED", audit=True),
+               g("NF", "EXCLUDED", audit=True),
+               g("I", "EXCLUDED", audit=True), g("W", "EXCLUDED", audit=True),
+               g("S", "EXCLUDED" if phd else "CREDIT_NO_GPA"), g("U", "EXCLUDED")]
     return {"name": f"10-point {level}", "level": level, "from_session": None,
             "until_session": None, "grades": grades}
 

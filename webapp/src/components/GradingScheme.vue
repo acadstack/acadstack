@@ -64,7 +64,8 @@ scheme and set both ends of its range to that session.
           <div class="row hdr-row mb-2 border-info border-bottom">
             <div class="col-md-1">Grade</div>
             <div class="col-md-1">Points</div>
-            <div class="col" v-for="f in FLAGS" :key="f.key" :title="f.hint">{{ f.label }}</div>
+            <div class="col-md-4">Category</div>
+            <div class="col-md-2" title="Can be given to a student auditing the course">Audit allowed</div>
             <div class="col-md-1"></div>
           </div>
           <div class="row row-striped mb-1" v-for="(g, i) in scheme.grades" :key="i">
@@ -74,8 +75,13 @@ scheme and set both ends of its range to that session.
             <div class="col-md-1">
               <input type="number" step="any" min="0" class="form-control form-control-sm" v-model="g.points" />
             </div>
-            <div class="col" v-for="f in FLAGS" :key="f.key">
-              <input type="checkbox" class="form-check-input" v-model="g[f.key]" />
+            <div class="col-md-4">
+              <select class="form-select form-select-sm" v-model="g.category" :title="categoryHint(g.category)">
+                <option v-for="c in CATEGORIES" :key="c.key" :value="c.key" :title="c.hint">{{ c.label }}</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <input type="checkbox" class="form-check-input" v-model="g.allowed_for_audit" />
             </div>
             <div class="col-md-1">
               <button type="button" class="btn btn-sm btn-outline-danger" title="Remove grade"
@@ -86,8 +92,7 @@ scheme and set both ends of its range to that session.
           </div>
           <button type="button" class="btn btn-outline-primary mt-2" @click="addGrade">Add grade</button>
           <p class="text-muted mt-3 mb-0">
-            Points are blank for grades that carry none; such a grade is kept out of the GPA (Credit, no GPA or Left out of GPA).
-            A grade counted in the CGPA needs points and must earn credit.
+            Pass and Fail grades have points (a fail usually 0); Credit, no GPA and Left out grades have none.
             NA (not graded yet) is built in and is not listed here.
           </p>
         </template>
@@ -97,18 +102,19 @@ scheme and set both ends of its range to that session.
 </template>
 
 <script>
-const FLAGS = [
-  { key: "earns_credit", label: "Earns credit", hint: "The student earns the course credits" },
-  { key: "in_cgpa", label: "In CGPA", hint: "Counted in SGPA and CGPA" },
-  { key: "credit_without_gpa", label: "Credit, no GPA", hint: "Credits are left out of the SGPA; whether credit is earned is set by Earns credit" },
-  { key: "excluded_from_gpa", label: "Left out of GPA", hint: "Credits are left out of the GPA" },
-  { key: "allowed_for_audit", label: "Audit allowed", hint: "Can be given to a student auditing the course" },
+// The categories of transcript.GRADE_CATEGORIES
+const CATEGORIES = [
+  { key: "PASS", label: "Pass", hint: "Has points, counts in the SGPA and CGPA, and earns the course credits" },
+  { key: "FAIL", label: "Fail", hint: "Has points (usually 0), counts in the SGPA and earns no credit" },
+  { key: "CREDIT_NO_GPA", label: "Credit, no GPA", hint: "No points; earns the course credits but stays out of the SGPA and CGPA (e.g. S, NP)" },
+  { key: "EXCLUDED", label: "Left out", hint: "No points; earns nothing and stays out of the SGPA and CGPA (e.g. U, NF, I, W)" },
 ];
+const GRADED = ["PASS", "FAIL"];
 
 export default {
   name: "GradingScheme",
   data: function () {
-    return { FLAGS, levels: [], schemes: [], cur: 0, loaded: false };
+    return { CATEGORIES, levels: [], schemes: [], cur: 0, loaded: false };
   },
   computed: {
     scheme() {
@@ -120,6 +126,9 @@ export default {
     this.doHttp(true, "settings", null, this.apply, this.setStatusMessage);
   },
   methods: {
+    categoryHint(key) {
+      return (CATEGORIES.find(c => c.key == key) || {}).hint || "";
+    },
     apply(body) {
       const value = body.find(s => s.key == "grading_schemes").value;
       this.schemes = JSON.parse(JSON.stringify(value));
@@ -139,8 +148,7 @@ export default {
     },
     addGrade() {
       this.scheme.grades.push({
-        grade: "", points: "", earns_credit: false, in_cgpa: false,
-        credit_without_gpa: false, excluded_from_gpa: false, allowed_for_audit: false,
+        grade: "", points: "", category: "PASS", allowed_for_audit: false,
       });
     },
     // The first problem the backend would reject (settings._grading_schemes_valid),
@@ -160,10 +168,10 @@ export default {
           if (g.grade == "NA") return `${at}: NA is built in.`;
           if (seen.has(g.grade)) return `${at}: listed twice.`;
           seen.add(g.grade);
+          if (!CATEGORIES.some(c => c.key == g.category)) return `${at}: choose a category.`;
           if (g.points !== null && !(Number.isFinite(g.points) && g.points >= 0)) return `${at}: points must be 0 or more.`;
-          if (g.in_cgpa && (g.points === null || !g.earns_credit)) return `${at}: a grade in the CGPA needs points and must earn credit.`;
-          if (g.points !== null && (g.credit_without_gpa || g.excluded_from_gpa)) return `${at}: a grade kept out of the GPA has no points.`;
-          if (g.points === null && !(g.credit_without_gpa || g.excluded_from_gpa)) return `${at}: a grade without points must be kept out of the GPA: tick Credit, no GPA or Left out of GPA.`;
+          if (GRADED.includes(g.category) && g.points === null) return `${at}: a Pass or Fail grade needs points.`;
+          if (!GRADED.includes(g.category) && g.points !== null) return `${at}: a grade kept out of the GPA has no points; clear them.`;
         }
       }
       return "";

@@ -41,7 +41,7 @@ with a way to open one, create one, or close one.
             <div class="col-md-2">
                 <a href="#" :title="openTitle(s)" @click.prevent="$emit('open', s.session)">{{ s.session }}</a>
             </div>
-            <div class="col-md-2">{{ s.is_additional ? "Additional" : "Regular" }}</div>
+            <div class="col-md-2">{{ labelFor(SD.SessionKinds, s.kind) }}</div>
             <div class="col-md-2">{{ s.start || "-" }}</div>
             <div class="col-md-2">{{ s.end || "-" }}</div>
             <div class="col">
