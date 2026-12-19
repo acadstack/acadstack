@@ -7,7 +7,7 @@ looks wrong; flip them when fixing it.
 
 import json
 import os
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from io import BytesIO
 
 import numpy as np
@@ -49,13 +49,13 @@ def jpeg(name="p.jpg"):
 
 
 async def post_photos(client, co_id, names=("p.jpg",), class_type="L", attend_dt=None,
-                      tz_offset=None):
+                      extra=()):
     # The test client sends one file per field, so the multipart body that
     # repeats group_photos is built here.
     boundary, body = encode_multipart(MultiDict(
         [("course_offering", str(co_id)), ("class_type", class_type)]
         + ([("attend_dt", attend_dt)] if attend_dt is not None else [])
-        + ([("tz_offset", str(tz_offset))] if tz_offset is not None else [])
+        + list(extra)
         + [("group_photos", jpeg(n)) for n in names]))
     res = await client.post("/acadstack/mark_attendance", data=body, headers={
         "Content-Type": f"multipart/form-data; boundary={boundary}"})
@@ -166,25 +166,26 @@ async def test_class_date_after_the_session_end_is_refused(client, auth, setup, 
                             f"from {days_ago(10)} to {days_ago(3)}.")
 
 
-async def test_today_is_the_uploaders_day_not_the_servers(client, auth, setup, queued):
-    # At UTC+14 the uploader's day is ahead of a server on UTC or India time
-    # for most of the day; that day is today, and needs no session dates.
-    their_today = (datetime.now(timezone.utc) + timedelta(hours=14)).date()
+async def test_the_browsers_day_does_not_move_today(client, auth, setup, queued):
+    # A browser at UTC+14 is a day ahead of the institute for part of the
+    # day; tomorrow is still the future, whatever the form says.
     await auth.login("ins")
-    body = await post_photos(client, setup["co"].id, attend_dt=their_today.isoformat(),
-                             tz_offset=-14 * 60)
-    assert body["status"] == "OK", body
-    assert M.AttendanceUpload.get().attend_dt == their_today
-    body = await post_photos(client, setup["co"].id, tz_offset=-14 * 60,
-                             attend_dt=(their_today + timedelta(days=1)).isoformat())
-    assert body["body"] == "The class date cannot be in the future."
+    body = await post_photos(client, setup["co"].id, attend_dt=days_ago(-1),
+                             extra=[("tz_offset", str(-14 * 60))])
+    assert body == {"status": "ERROR", "body": "The class date cannot be in the future."}
+    assert M.AttendanceUpload.select().count() == 0
 
 
-@pytest.mark.parametrize("tz_offset", ["abc", "-900", "780"])
-async def test_invalid_time_zone_offset_is_refused(client, auth, setup, queued, tz_offset):
+@pytest.mark.parametrize("attend_dt", [None, date.today().isoformat()])
+async def test_today_outside_the_session_is_refused(client, auth, setup, queued, attend_dt):
+    for code, days in (("SESSION_S", 10), ("SESSION_E", 3)):
+        M.AcademicCalendar.create(acad_session=SESSION, event_code=code,
+                                  event_value=days_ago(days))
     await auth.login("ins")
-    body = await post_photos(client, setup["co"].id, tz_offset=tz_offset)
-    assert body == {"status": "ERROR", "body": "Invalid time zone offset."}
+    body = await post_photos(client, setup["co"].id, attend_dt=attend_dt)
+    assert body == {"status": "ERROR", "body": f"The class date must be within session "
+                    f"2026-I, from {days_ago(10)} to {days_ago(3)}."}
+    assert M.AttendanceUpload.select().count() == 0
 
 
 async def test_earlier_class_date_needs_the_session_dates(client, auth, setup, queued):
@@ -266,10 +267,14 @@ async def test_student_enrolled_after_the_class_is_not_marked_absent(app, setup,
     s3 = make_user("s3", role="STU", org_id="2024CSB1003")
     ce3 = enrol(s3, setup["co"])
     register_faces(s3)
-    # The shots of a class held before s2 and s3 enrolled, uploaded later
+    # The shots of a class held before s2 and s3 enrolled, uploaded later.
+    # s2 asked to enrol well before the class, but was approved after it:
+    # the day it was enrolled counts, not the day of the request.
     class_day = date.today() - timedelta(days=3)
-    M.CourseEnrollment.update(ins_ts=datetime.now() - timedelta(days=5)).where(
+    M.CourseEnrollment.update(enrolled_on=date.today() - timedelta(days=5)).where(
         M.CourseEnrollment.id == setup["ce1"].id).execute()
+    M.CourseEnrollment.update(ins_ts=datetime.now() - timedelta(days=5)).where(
+        M.CourseEnrollment.id == setup["ce2"].id).execute()
     up = make_upload(setup["co"])
     M.AttendanceUpload.update(attend_dt=class_day).where(M.AttendanceUpload.id == up.id).execute()
     # s3 was there all the same (e.g. on the waiting list): found means present

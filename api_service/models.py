@@ -296,9 +296,26 @@ class CourseEnrollment(BaseModel):
     # The course's credits, copied when the session is closed; NULL while
     # it is open, when they are read from the course's L-T-P-S-C.
     credits = ORM.DecimalField(max_digits=6, decimal_places=2, null=True)
+    # The day the enrolment last became ENRO (Enrolled). ins_ts cannot tell
+    # it: a request is made before it is approved, and a student who enrols
+    # again after dropping reuses the same row.
+    enrolled_on = ORM.DateField(null=True)
 
     def get_status_label(self):
         return dict(self.ENROL_STATUSES)[self.enrol_status]
+
+    def note_status_change(self, old_status):
+        """Call after setting enrol_status, before saving: dates an enrolment
+        that has just become ENRO."""
+        if self.enrol_status == "ENRO" and old_status != "ENRO":
+            self.enrolled_on = DT.now().date()
+
+    def save(self, *args, **kwargs):
+        # A new row may be enrolled outright (bulk enrolment, the academic
+        # section); updates go through update_entity, so not through here.
+        if self.enrol_status == "ENRO" and self.enrolled_on is None:
+            self.enrolled_on = DT.now().date()
+        return super().save(*args, **kwargs)
 
     class Meta:
         indexes = (

@@ -37,6 +37,12 @@
 <script>
 import FileUploader from "./FileUploader.vue";
 import { compress } from "../imageCompress.js";
+
+// FileUploader's limit for the photo (max_file_size_mb="1")
+const MAX_PHOTO_BYTES = 1000000;
+// [long edge px, JPEG quality] tried in turn until the photo fits; the last
+// always does
+const PHOTO_STEPS = [[1600, 0.85], [1600, 0.7], [1200, 0.7], [800, 0.7]];
 export default {
   name: "KnownFaceUpload",
   components: {
@@ -53,10 +59,17 @@ export default {
   methods: {
     /**
      * A phone photo (3-6 MB) is scaled to a 1600 px long edge, which keeps
-     * plenty of detail of the one face and fits the 1 MB limit.
+     * plenty of detail of the one face. Every photo is re-encoded (strict:
+     * false), as one already within 1600 px may still be over the 1 MB limit,
+     * and stepped down until it fits, so that a photo of any size is taken.
      */
-    shrinkPhoto(file) {
-      return compress(file, { maxEdge: 1600, quality: 0.85 });
+    async shrinkPhoto(file) {
+      let blob;
+      for (const [maxEdge, quality] of PHOTO_STEPS) {
+        blob = await compress(file, { maxEdge, quality, strict: false });
+        if (blob.size <= MAX_PHOTO_BYTES) break;
+      }
+      return blob;
     },
     file_reset() {
       console.log("File uploaded reset.");

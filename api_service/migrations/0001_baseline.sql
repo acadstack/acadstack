@@ -230,7 +230,10 @@ CREATE TABLE public.courseenrollment (
     remarks text,
     -- The course's credits, copied when the session is closed (NULL while
     -- it is open), so later course changes don't change transcripts
-    credits numeric(6,2)
+    credits numeric(6,2),
+    -- The day the enrolment last became ENRO; not ins_ts, as a request is
+    -- made before approval and re-enrolling after a drop reuses the row
+    enrolled_on date
 );
 
 CREATE SEQUENCE public.courseenrollment_id_seq

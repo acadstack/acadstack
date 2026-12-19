@@ -13,7 +13,7 @@ import os
 import time
 import uuid
 from quart import Blueprint, request, current_app as APP
-from datetime import datetime as DT, timedelta, timezone
+from datetime import datetime as DT
 import logging
 import requests
 import validation_checks as VAL
@@ -54,44 +54,31 @@ def _class_types():
     return {e["id"] for e in C.static_data_json()["ClassTypes"]}
 
 
-def _uploader_today(tz_offset):
-    """Today where the uploader is, from their browser's UTC offset in minutes
-    (JavaScript's getTimezoneOffset: UTC minus local time); the server's today
-    when not given. The server's clock is on its own time zone (TZ in the
-    env file), which may not be the uploader's, so it cannot tell the
-    uploader's day by itself."""
-    if not tz_offset:
-        return DT.now().date()
-    try:
-        minutes = int(tz_offset)
-    except ValueError:
-        raise C.AcadStackException("Invalid time zone offset.")
-    # Time zones run from UTC-12:00 to UTC+14:00
-    if not -14 * 60 <= minutes <= 12 * 60:
-        raise C.AcadStackException("Invalid time zone offset.")
-    return (DT.now(timezone.utc) - timedelta(minutes=minutes)).date()
-
-
-def _class_date(text, co_id, today):
+def _class_date(text, co_id):
     """The date of the class an upload marks, from the YYYY-MM-DD text: today
-    when blank, else a day of the offering's session that is not after today.
-    Raises AcadStackException."""
+    when blank, else a day that is not after today. Today is the server's,
+    whose clock is on the institute's time zone (TZ in the env file); the
+    uploader's browser is not asked, as it could name any day. The day must
+    be within the offering's session when the session's dates are set; when
+    they are not, only today can be marked. Raises AcadStackException."""
+    today = DT.now().date()
     if not text:
-        return today
-    try:
-        day = DT.strptime(text, "%Y-%m-%d").date()
-    except ValueError:
-        raise C.AcadStackException("Please give the class date as YYYY-MM-DD.")
+        day = today
+    else:
+        try:
+            day = DT.strptime(text, "%Y-%m-%d").date()
+        except ValueError:
+            raise C.AcadStackException("Please give the class date as YYYY-MM-DD.")
     if day > today:
         raise C.AcadStackException("The class date cannot be in the future.")
-    if day == today:
-        return day
     acad_session = DB.CourseOffering.get_by_id(co_id).acad_session
     AC = DB.AcademicCalendar
     dates = {r.event_code: r.event_value for r in AC.select().where(
         (AC.acad_session == acad_session) & (AC.event_code << ["SESSION_S", "SESSION_E"]))}
     start, end = dates.get("SESSION_S"), dates.get("SESSION_E")
     if not (start and end):
+        if day == today:
+            return day
         raise C.AcadStackException(f"The start and end dates of session {acad_session} "
                                    "are not set, so attendance can be marked only for today.")
     if not start <= day.isoformat() <= end:
@@ -232,7 +219,7 @@ def _record_attendance(upload, enrollment_ids, found):
     SA, CE = DB.StudentAttendance, DB.CourseEnrollment
     now = DT.now()
     enrolled_later = {eid for (eid,) in CE.select(CE.id).where(
-        CE.id.in_(enrollment_ids) & (DB.ORM.fn.DATE(CE.ins_ts) > upload.attend_dt)).tuples()}
+        CE.id.in_(enrollment_ids) & (CE.enrolled_on > upload.attend_dt)).tuples()}
     for eid in sorted(enrollment_ids):
         present = eid in found
         if not present and eid in enrolled_later:
@@ -321,8 +308,7 @@ async def mark_attendance():
 
         # Raises exception when change not allowed
         VAL.validate_coff_status(co)
-        attend_dt = _class_date(form.get('attend_dt'), co,
-                                _uploader_today(form.get('tz_offset')))
+        attend_dt = _class_date(form.get('attend_dt'), co)
         saved = []
         for ph in photos:
             f_nm = "ATTEND_{0}.jpg".format(uuid.uuid4())

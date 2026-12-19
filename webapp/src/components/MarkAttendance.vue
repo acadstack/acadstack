@@ -316,8 +316,6 @@ export default {
       formData.append("course_offering", vm.co_id);
       formData.append("class_type", vm.class_type);
       formData.append("attend_dt", vm.attend_dt);
-      // The server's clock may be on another time zone than the uploader
-      formData.append("tz_offset", new Date().getTimezoneOffset());
       vm.shots.forEach(s => formData.append("group_photos", s.blob, s.name));
 
       vm.uploading = true;

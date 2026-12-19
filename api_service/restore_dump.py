@@ -53,6 +53,9 @@ import settings
 # column keeps its own values.
 FILL: dict[str, dict[str, str]] = {
     "academicsession": {"kind": "CASE WHEN is_additional THEN 'ADDITIONAL' ELSE 'REG' END"},
+    # Old dumps did not record when an enrolment was approved; the request's
+    # day is the nearest they have
+    "courseenrollment": {"enrolled_on": "CASE WHEN enrol_status = 'ENRO' THEN ins_ts::date END"},
 }
 
 # Dropped columns whose values a FILL expression carries into a new column:
