@@ -595,6 +595,28 @@ def fake_service(monkeypatch, body):
     return calls
 
 
+@pytest.fixture
+def reload_fapi(monkeypatch):
+    """Reloads face_api_proxy under the test's env, and again on teardown
+    under the restored env, so API_URL is back to the session's value."""
+    import importlib
+    yield lambda: importlib.reload(fapi)
+    monkeypatch.undo()
+    importlib.reload(fapi)
+
+
+def test_face_service_url_comes_from_env(monkeypatch, reload_fapi):
+    monkeypatch.setenv("FREC_HOST", "localhost")
+    monkeypatch.setenv("FREC_PORT", "6070")
+    reload_fapi()
+    assert fapi.API_URL == "http://localhost:6070"
+
+    monkeypatch.delenv("FREC_HOST")
+    monkeypatch.delenv("FREC_PORT")
+    reload_fapi()
+    assert fapi.API_URL == "http://frec_service:5060"
+
+
 def test_c24_known_faces_are_sent_and_results_mapped_back(monkeypatch, tmp_path):
     photo = tmp_path / "group.jpg"
     photo.write_bytes(b"jpeg")

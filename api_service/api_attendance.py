@@ -57,8 +57,9 @@ def _class_types():
 def _uploader_today(tz_offset):
     """Today where the uploader is, from their browser's UTC offset in minutes
     (JavaScript's getTimezoneOffset: UTC minus local time); the server's today
-    when not given. The server's clock may be on another time zone (UTC in
-    the Docker image), so it cannot tell the uploader's day by itself."""
+    when not given. The server's clock is on its own time zone (TZ in the
+    env file), which may not be the uploader's, so it cannot tell the
+    uploader's day by itself."""
     if not tz_offset:
         return DT.now().date()
     try:

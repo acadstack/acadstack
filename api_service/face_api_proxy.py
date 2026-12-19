@@ -8,7 +8,11 @@ import logging
 
 import common as C
 
-API_URL = "http://frec_service:5060"  # See service name in docker-compose.yml
+# The face service's host and port. The defaults are its service name and
+# port in docker-compose.yml; set FREC_HOST (e.g. to localhost) when the
+# backend runs outside Docker Compose.
+API_URL = (f"http://{os.environ.get('FREC_HOST') or 'frec_service'}"
+           f":{os.environ.get('FREC_PORT') or '5060'}")
 
 # (connect, read) timeouts in seconds. Matching faces in a group photo is slow.
 TIMEOUT = (5, 120)

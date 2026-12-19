@@ -3,7 +3,7 @@
     <p class="h6">Upload face photo</p>
     <p>Please ensure the following before uploading:</p>
     <ol>
-      <li>Only the .jpg format files are allowed.</li>
+      <li>Any photo your browser can open (such as JPEG or PNG) is accepted. It is converted to JPEG and reduced in size before upload.</li>
       <li>The photo should contain only ONE face.</li>
     </ol>
     <div class="row">
