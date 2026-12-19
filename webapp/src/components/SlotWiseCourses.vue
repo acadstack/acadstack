@@ -83,7 +83,7 @@ export default {
     reset(){
         this.acad_session = "";
         this.slots_data =  {};
-        sessionStorage.mySlotwiseCoff = undefined;
+        sessionStorage.removeItem("mySlotwiseCoff");
     }
   },
 };

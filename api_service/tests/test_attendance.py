@@ -7,7 +7,7 @@ looks wrong; flip them when fixing it.
 
 import json
 import os
-from datetime import date
+from datetime import date, datetime, timedelta
 from io import BytesIO
 
 import numpy as np
@@ -21,7 +21,7 @@ from werkzeug.test import encode_multipart
 import api_attendance as apiAT
 import api_common as apiVC
 import models as M
-from conftest import enrol, make_offering, make_user
+from conftest import enrol, make_offering, make_user, set_event_window
 
 SESSION = "2026-I"
 
@@ -48,11 +48,14 @@ def jpeg(name="p.jpg"):
     return FileStorage(BytesIO(b"\xff\xd8jpeg"), filename=name, content_type="image/jpeg")
 
 
-async def post_photos(client, co_id, names=("p.jpg",), class_type="L"):
+async def post_photos(client, co_id, names=("p.jpg",), class_type="L", attend_dt=None,
+                      extra=()):
     # The test client sends one file per field, so the multipart body that
     # repeats group_photos is built here.
     boundary, body = encode_multipart(MultiDict(
         [("course_offering", str(co_id)), ("class_type", class_type)]
+        + ([("attend_dt", attend_dt)] if attend_dt is not None else [])
+        + list(extra)
         + [("group_photos", jpeg(n)) for n in names]))
     res = await client.post("/acadstack/mark_attendance", data=body, headers={
         "Content-Type": f"multipart/form-data; boundary={boundary}"})
@@ -115,6 +118,82 @@ async def test_faculty_cannot_upload_for_finished_offering(client, auth, setup, 
 async def test_student_cannot_upload(client, auth, setup, queued):
     await auth.login("s1")
     assert (await post_photos(client, setup["co"].id))["status"] == "ERROR"
+
+
+def days_ago(n):
+    return (date.today() - timedelta(days=n)).isoformat()
+
+
+async def test_shots_can_be_uploaded_later_for_an_earlier_class(client, auth, setup, queued):
+    set_event_window(SESSION, "SESSION")  # from 5 days ago to 5 days ahead
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=days_ago(2))
+    assert body["status"] == "OK", body
+    assert M.AttendanceUpload.get().attend_dt == date.today() - timedelta(days=2)
+
+
+async def test_today_needs_no_session_dates(client, auth, setup, queued):
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=date.today().isoformat())
+    assert body["status"] == "OK", body
+    assert M.AttendanceUpload.get().attend_dt == date.today()
+
+
+@pytest.mark.parametrize("attend_dt, error", [
+    (days_ago(-1), "The class date cannot be in the future."),
+    (days_ago(6), "The class date must be within session 2026-I, from "),
+    ("yesterday", "Please give the class date as YYYY-MM-DD."),
+])
+async def test_class_date_outside_the_session_or_ahead_is_refused(
+        client, auth, setup, queued, attend_dt, error):
+    set_event_window(SESSION, "SESSION")
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=attend_dt)
+    assert body["status"] == "ERROR"
+    assert body["body"].startswith(error)
+    assert M.AttendanceUpload.select().count() == 0
+    assert queued == []
+
+
+async def test_class_date_after_the_session_end_is_refused(client, auth, setup, queued):
+    for code, days in (("SESSION_S", 10), ("SESSION_E", 3)):
+        M.AcademicCalendar.create(acad_session=SESSION, event_code=code,
+                                  event_value=days_ago(days))
+    await auth.login("ins")
+    assert (await post_photos(client, setup["co"].id, attend_dt=days_ago(3)))["status"] == "OK"
+    body = await post_photos(client, setup["co"].id, attend_dt=days_ago(2))
+    assert body["body"] == (f"The class date must be within session 2026-I, "
+                            f"from {days_ago(10)} to {days_ago(3)}.")
+
+
+async def test_the_browsers_day_does_not_move_today(client, auth, setup, queued):
+    # A browser at UTC+14 is a day ahead of the institute for part of the
+    # day; tomorrow is still the future, whatever the form says.
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=days_ago(-1),
+                             extra=[("tz_offset", str(-14 * 60))])
+    assert body == {"status": "ERROR", "body": "The class date cannot be in the future."}
+    assert M.AttendanceUpload.select().count() == 0
+
+
+@pytest.mark.parametrize("attend_dt", [None, date.today().isoformat()])
+async def test_today_outside_the_session_is_refused(client, auth, setup, queued, attend_dt):
+    for code, days in (("SESSION_S", 10), ("SESSION_E", 3)):
+        M.AcademicCalendar.create(acad_session=SESSION, event_code=code,
+                                  event_value=days_ago(days))
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=attend_dt)
+    assert body == {"status": "ERROR", "body": f"The class date must be within session "
+                    f"2026-I, from {days_ago(10)} to {days_ago(3)}."}
+    assert M.AttendanceUpload.select().count() == 0
+
+
+async def test_earlier_class_date_needs_the_session_dates(client, auth, setup, queued):
+    await auth.login("ins")
+    body = await post_photos(client, setup["co"].id, attend_dt=days_ago(1))
+    assert body == {"status": "ERROR", "body": "The start and end dates of session 2026-I "
+                    "are not set, so attendance can be marked only for today."}
+    assert M.AttendanceUpload.select().count() == 0
 
 
 # ---- processing an upload ----
@@ -181,6 +260,32 @@ async def test_present_if_found_in_any_shot(app, setup, monkeypatch):
     assert result["no_registered_photo"] == []
     # The uploader made the records
     assert {a.txn_login_id for a in M.StudentAttendance.select()} == {"ins"}
+
+
+async def test_student_enrolled_after_the_class_is_not_marked_absent(app, setup, monkeypatch):
+    register_faces(setup["s1"], setup["s2"])
+    s3 = make_user("s3", role="STU", org_id="2024CSB1003")
+    ce3 = enrol(s3, setup["co"])
+    register_faces(s3)
+    # The shots of a class held before s2 and s3 enrolled, uploaded later.
+    # s2 asked to enrol well before the class, but was approved after it:
+    # the day it was enrolled counts, not the day of the request.
+    class_day = date.today() - timedelta(days=3)
+    M.CourseEnrollment.update(enrolled_on=date.today() - timedelta(days=5)).where(
+        M.CourseEnrollment.id == setup["ce1"].id).execute()
+    M.CourseEnrollment.update(ins_ts=datetime.now() - timedelta(days=5)).where(
+        M.CourseEnrollment.id == setup["ce2"].id).execute()
+    up = make_upload(setup["co"])
+    M.AttendanceUpload.update(attend_dt=class_day).where(M.AttendanceUpload.id == up.id).execute()
+    # s3 was there all the same (e.g. on the waiting list): found means present
+    stub_shots(monkeypatch, {"a.jpg": {ce3.id}})
+    await process(app, up.id)
+    assert marks() == {(setup["ce1"].id, class_day, "L"): "A", (ce3.id, class_day, "L"): "P"}
+    result = json.loads(M.AttendanceUpload.get_by_id(up.id).result)
+    assert [s["roll_no"] for s in result["present"]] == ["2024CSB1003"]
+    assert [s["roll_no"] for s in result["absent"]] == ["2024CSB1001"]
+    assert result["enrolled_after_class"] == [{"roll_no": "2024CSB1002", "name": "S2 User"}]
+    assert result["other_mark"] == []
 
 
 async def test_student_without_registered_face_is_listed_not_marked(app, setup, monkeypatch):
@@ -493,6 +598,28 @@ def fake_service(monkeypatch, body):
         return FakeResponse(body)
     monkeypatch.setattr(fapi.requests, "post", post)
     return calls
+
+
+@pytest.fixture
+def reload_fapi(monkeypatch):
+    """Reloads face_api_proxy under the test's env, and again on teardown
+    under the restored env, so API_URL is back to the session's value."""
+    import importlib
+    yield lambda: importlib.reload(fapi)
+    monkeypatch.undo()
+    importlib.reload(fapi)
+
+
+def test_face_service_url_comes_from_env(monkeypatch, reload_fapi):
+    monkeypatch.setenv("FREC_HOST", "localhost")
+    monkeypatch.setenv("FREC_PORT", "6070")
+    reload_fapi()
+    assert fapi.API_URL == "http://localhost:6070"
+
+    monkeypatch.delenv("FREC_HOST")
+    monkeypatch.delenv("FREC_PORT")
+    reload_fapi()
+    assert fapi.API_URL == "http://frec_service:5060"
 
 
 def test_c24_known_faces_are_sent_and_results_mapped_back(monkeypatch, tmp_path):

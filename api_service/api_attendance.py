@@ -54,6 +54,39 @@ def _class_types():
     return {e["id"] for e in C.static_data_json()["ClassTypes"]}
 
 
+def _class_date(text, co_id):
+    """The date of the class an upload marks, from the YYYY-MM-DD text: today
+    when blank, else a day that is not after today. Today is the server's,
+    whose clock is on the institute's time zone (TZ in the env file); the
+    uploader's browser is not asked, as it could name any day. The day must
+    be within the offering's session when the session's dates are set; when
+    they are not, only today can be marked. Raises AcadStackException."""
+    today = DT.now().date()
+    if not text:
+        day = today
+    else:
+        try:
+            day = DT.strptime(text, "%Y-%m-%d").date()
+        except ValueError:
+            raise C.AcadStackException("Please give the class date as YYYY-MM-DD.")
+    if day > today:
+        raise C.AcadStackException("The class date cannot be in the future.")
+    acad_session = DB.CourseOffering.get_by_id(co_id).acad_session
+    AC = DB.AcademicCalendar
+    dates = {r.event_code: r.event_value for r in AC.select().where(
+        (AC.acad_session == acad_session) & (AC.event_code << ["SESSION_S", "SESSION_E"]))}
+    start, end = dates.get("SESSION_S"), dates.get("SESSION_E")
+    if not (start and end):
+        if day == today:
+            return day
+        raise C.AcadStackException(f"The start and end dates of session {acad_session} "
+                                   "are not set, so attendance can be marked only for today.")
+    if not start <= day.isoformat() <= end:
+        raise C.AcadStackException(f"The class date must be within session {acad_session}, "
+                                   f"from {start} to {end}.")
+    return day
+
+
 # ---- Processing an upload ----
 #
 # An upload is all the shots of one class. A student is present when found in
@@ -143,13 +176,15 @@ def _process_upload(upload_id):
             # existing mark was kept
             result = {"photos": shots,
                       "present": listed(s for s in students
-                                        if marks[s["enrollment_id"]] == "P"),
+                                        if marks.get(s["enrollment_id"]) == "P"),
                       "absent": listed(s for s in students
-                                       if marks[s["enrollment_id"]] == "A"),
+                                       if marks.get(s["enrollment_id"]) == "A"),
                       "other_mark": [{"roll_no": s["roll_no"], "name": s["name"],
                                       "attend": marks[s["enrollment_id"]]}
                                      for s in students
-                                     if marks[s["enrollment_id"]] not in ("P", "A")],
+                                     if marks.get(s["enrollment_id"], "P") not in ("P", "A")],
+                      "enrolled_after_class": listed(s for s in students
+                                                     if s["enrollment_id"] not in marks),
                       "no_registered_photo": listed(no_photo)}
             if not _set_upload_status(upload_id, "PROCESSING", "DONE",
                                       error=None, result=json.dumps(result)):
@@ -178,11 +213,17 @@ def _record_attendance(upload, enrollment_ids, found):
     L, on leave), as a student may be missed by the camera. Inserting with ON
     CONFLICT makes this safe against concurrent uploads for the same class;
     inserting in enrollment order makes them lock the rows in the same order,
-    so they cannot deadlock. Returns the students' marks as recorded."""
-    SA = DB.StudentAttendance
+    so they cannot deadlock. A student not found who enrolled after the
+    class (as an upload may be made later) gets no mark. Returns the
+    students' marks as recorded."""
+    SA, CE = DB.StudentAttendance, DB.CourseEnrollment
     now = DT.now()
+    enrolled_later = {eid for (eid,) in CE.select(CE.id).where(
+        CE.id.in_(enrollment_ids) & (CE.enrolled_on > upload.attend_dt)).tuples()}
     for eid in sorted(enrollment_ids):
         present = eid in found
+        if not present and eid in enrolled_later:
+            continue
         query = SA.insert(enrollment=eid, attend_dt=upload.attend_dt,
                           class_type=upload.class_type, attend="P" if present else "A",
                           txn_login_id=upload.txn_login_id, ins_ts=now, upd_ts=now)
@@ -267,6 +308,7 @@ async def mark_attendance():
 
         # Raises exception when change not allowed
         VAL.validate_coff_status(co)
+        attend_dt = _class_date(form.get('attend_dt'), co)
         saved = []
         for ph in photos:
             f_nm = "ATTEND_{0}.jpg".format(uuid.uuid4())
@@ -274,7 +316,7 @@ async def mark_attendance():
             saved.append((f_nm, os.path.basename(ph.filename or f_nm)[:200]))
 
         with DB.db.atomic():
-            upload = DB.AttendanceUpload(offering=co, attend_dt=DT.now(),
+            upload = DB.AttendanceUpload(offering=co, attend_dt=attend_dt,
                                          class_type=class_type, status="PENDING")
             apiVC.save_entity(upload)
             for f_nm, original_name in saved:

@@ -14,14 +14,19 @@ On a phone, the shots can be taken with the camera from this page.
     </p>
     <form @submit.prevent="save">
       <div class="row mb-2 g-2">
-        <div class="col-md-6">
+        <div class="col-md-5">
           <label for="codet">Course:</label>
           <select class="form-select" id="codet" required v-model="co_id">
             <option v-for="cs in RunningCourses" v-bind:value="cs.id"
               :key="cs.id">{{ cs.value }}</option>
           </select>
         </div>
-        <div class="col-md-6">
+        <div class="col-md-2">
+          <label for="attdt">Date of class:</label>
+          <input type="date" class="form-control" id="attdt" required
+            v-model="attend_dt" :max="today"/>
+        </div>
+        <div class="col-md-5">
           <label>Class:</label>
           <div class="btn-group w-100" role="group" aria-label="Type of class">
             <template v-for="ct in ClassTypes" :key="ct.id">
@@ -154,6 +159,12 @@ On a phone, the shots can be taken with the camera from this page.
                   <div class="small" v-for="s in u.result.other_mark" :key="s.roll_no">
                     {{ s.roll_no }} {{ s.name }} ({{ labelFor(AttendCodes, s.attend) }})</div>
                 </div>
+                <div v-if="u.result.enrolled_after_class && u.result.enrolled_after_class.length"
+                  class="mb-2">
+                  <b>Not marked (not found, and enrolled after the class):</b>
+                  <div class="small" v-for="s in u.result.enrolled_after_class" :key="s.roll_no">
+                    {{ s.roll_no }} {{ s.name }}</div>
+                </div>
                 <div v-if="u.result.no_registered_photo.length">
                   <b>Not marked (no registered photo):</b>
                   <div class="small" v-for="s in u.result.no_registered_photo" :key="s.roll_no">
@@ -169,7 +180,7 @@ On a phone, the shots can be taken with the camera from this page.
 </template>
 
 <script>
-import Compressor from "compressorjs";
+import { compress } from "../imageCompress.js";
 
 // A shot keeps the full resolution of a 12 MP phone photo (4032 px long
 // edge): in a classroom the back-row faces are only ~40-50 px wide at that
@@ -183,13 +194,10 @@ const JPEG_QUALITY = 0.85;
 // The server accepts up to 16 MiB in one request.
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
-function compress(file) {
-  return new Promise((resolve, reject) => {
-    new Compressor(file, {
-      quality: JPEG_QUALITY, maxWidth: MAX_LONG_EDGE, maxHeight: MAX_LONG_EDGE,
-      mimeType: "image/jpeg", success: resolve, error: reject
-    });
-  });
+// Today as YYYY-MM-DD in the browser's time zone, as a date input wants it
+function localToday() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
 export default {
@@ -199,6 +207,9 @@ export default {
       RunningCourses: [],
       co_id: "",
       class_type: "L",
+      // The server refuses a day outside the offering's session
+      today: localToday(),
+      attend_dt: localToday(),
       // {key, name, blob, url}: the compressed shots to upload
       shots: [],
       preparing: 0,
@@ -229,7 +240,7 @@ export default {
       return this.totalBytes > MAX_UPLOAD_BYTES;
     },
     canUpload() {
-      return this.co_id && this.class_type && this.shots.length > 0 &&
+      return this.co_id && this.class_type && this.attend_dt && this.shots.length > 0 &&
         !this.preparing && !this.uploading && !this.tooLarge;
     },
   },
@@ -252,7 +263,16 @@ export default {
     fmtSize(bytes) {
       return (bytes / (1024 * 1024)).toFixed(1) + " MB";
     },
+    /** A page left open past midnight moves on to the new day, and so does
+     * the class date if it was left at the old day's default. */
+    refreshToday() {
+      const t = localToday();
+      if (t == this.today) return;
+      if (this.attend_dt == this.today) this.attend_dt = t;
+      this.today = t;
+    },
     async addFiles(e) {
+      this.refreshToday();
       const files = Array.from(e.target.files || []);
       // Lets the same file be picked again after it is removed
       e.target.value = "";
@@ -263,7 +283,7 @@ export default {
         if (this.shots.some(s => s.key == key)) continue;
         this.preparing++;
         try {
-          const blob = await compress(f);
+          const blob = await compress(f, { maxEdge: MAX_LONG_EDGE, quality: JPEG_QUALITY });
           this.shots.push({ key, name: f.name, blob, url: URL.createObjectURL(blob) });
         } catch (err) {
           console.log(err);
@@ -287,13 +307,15 @@ export default {
     },
     async save() {
       let vm = this;
-      if (!confirm(`Upload ${vm.shots.length} shot(s) to mark the attendance?`)) {
+      vm.refreshToday();
+      if (!confirm(`Upload ${vm.shots.length} shot(s) to mark the attendance of the class on ${vm.attend_dt}?`)) {
         vm.setStatusMessage("User canceled action!");
         return;
       }
       let formData = new FormData();
       formData.append("course_offering", vm.co_id);
       formData.append("class_type", vm.class_type);
+      formData.append("attend_dt", vm.attend_dt);
       vm.shots.forEach(s => formData.append("group_photos", s.blob, s.name));
 
       vm.uploading = true;

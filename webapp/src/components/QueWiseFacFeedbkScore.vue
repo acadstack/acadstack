@@ -94,10 +94,6 @@ export default {
                 .then(function(res) {
                 if (res.data.status == "OK") {
                     vm.quewisefacscore = res.data.body.data;
-                    if(vm.$router.currentRoute.name=='queswise.facscore') {
-                    let dd = {quewisefacscore: vm.quewisefacscore, form: vm.form};
-                    sessionStorage.GenerateCourseEnrolments = JSON.stringify(dd);
-                    }
                     vm.setStatusMessage("Found "+vm.quewisefacscore.length+" records");
                 } else {
                     vm.setStatusMessage(res.data.body);

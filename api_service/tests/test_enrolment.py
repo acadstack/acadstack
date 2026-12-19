@@ -5,6 +5,8 @@ Tests whose name starts with a bug code (C11, ...) pin behaviour that
 looks wrong; flip them when fixing it.
 """
 
+from datetime import date, datetime, timedelta
+
 import pytest
 
 import models as M
@@ -79,6 +81,40 @@ async def test_advisor_approval_after_instructor(client, auth, setup):
     await auth.login("adv")
     assert (await change_status(client, [setup["ce"].id], "approve"))["status"] == "OK"
     assert status_of(setup["ce"]) == "ENRO"
+
+
+async def test_approval_dates_the_enrolment(client, auth, setup):
+    # A request made days ago is enrolled from the day it is approved
+    M.CourseEnrollment.update(ins_ts=datetime.now() - timedelta(days=9)).where(
+        M.CourseEnrollment.id == setup["ce"].id).execute()
+    assert M.CourseEnrollment.get_by_id(setup["ce"].id).enrolled_on is None
+    await auth.login("ins")
+    await change_status(client, [setup["ce"].id], "approve")
+    assert M.CourseEnrollment.get_by_id(setup["ce"].id).enrolled_on is None
+    await auth.login("adv")
+    await change_status(client, [setup["ce"].id], "approve")
+    assert M.CourseEnrollment.get_by_id(setup["ce"].id).enrolled_on == date.today()
+
+
+async def test_enrolling_again_after_a_drop_dates_it_anew(client, auth, setup):
+    # Re-enrolling reuses the dropped row; the new enrolment's day counts
+    M.CourseEnrollment.update(enrol_status="DROP",
+                              enrolled_on=date.today() - timedelta(days=20)).where(
+        M.CourseEnrollment.id == setup["ce"].id).execute()
+    make_user("aca", role="ACA")
+    await auth.login("aca")
+    ce = M.CourseEnrollment.get_by_id(setup["ce"].id)
+    body = await coe_save(client, {"id": ce.id, "enrol_status": "ENRO", "txn_no": ce.txn_no})
+    assert body["status"] == "OK", body
+    ce = M.CourseEnrollment.get_by_id(ce.id)
+    assert (ce.enrol_status, ce.enrolled_on) == ("ENRO", date.today())
+    # Saving it again leaves the day alone
+    M.CourseEnrollment.update(enrolled_on=date.today() - timedelta(days=1)).where(
+        M.CourseEnrollment.id == ce.id).execute()
+    body = await coe_save(client, {"id": ce.id, "enrol_status": "ENRO", "remarks": "ok",
+                                   "txn_no": ce.txn_no})
+    assert body["status"] == "OK", body
+    assert M.CourseEnrollment.get_by_id(ce.id).enrolled_on == date.today() - timedelta(days=1)
 
 
 async def test_advisor_rejection(client, auth, setup):
@@ -239,7 +275,8 @@ async def test_academic_section_can_insert_enrolment(client, auth, setup):
                                    "enrol_type": "C", "enrol_status": "ENRO"})
     assert body["status"] == "OK"
     ce = M.CourseEnrollment.get(M.CourseEnrollment.course_offering == co.id)
-    assert (ce.student_id, ce.enrol_status) == (setup["stu"].id, "ENRO")
+    assert (ce.student_id, ce.enrol_status, ce.enrolled_on) == (
+        setup["stu"].id, "ENRO", date.today())
 
 
 async def test_student_cannot_update_others_enrolment(client, auth, setup):

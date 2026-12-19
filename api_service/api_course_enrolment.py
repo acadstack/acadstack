@@ -865,7 +865,8 @@ async def change_enroll_status():
                                                       is_instr, is_advisor)
                 VAL.validate_enrolment_change(ce, new_status, actor)
 
-                ce.enrol_status = new_status
+                old_status, ce.enrol_status = ce.enrol_status, new_status
+                ce.note_status_change(old_status)
                 if apiVC.update_entity(DB.CourseEnrollment, ce) == 1:
                     changed_ids.append(eid)
                     apiVC.clear_credits_data(ce, enrolment_changed=True)
@@ -950,6 +951,7 @@ async def course_enrollment_save():
                 C.update_model_skip_unknown(coe, {k: v for k, v in fd.items() if k in allowed})
                 if coe.grade != old_grade or coe.enrol_type != old_data["enrol_type"]:
                     check_enrolment_grade(coe)
+                coe.note_status_change(old_status)
                 if apiVC.update_entity(DB.CourseEnrollment, coe) != 1:  # if rc != 1:
                     return apiVC.error_json("This enrolment was changed by someone else after you opened it. Reload the page to see their changes, then make your changes again.")
                 logging.debug(f"Updated DB.CourseEnrollment details: {coe}")

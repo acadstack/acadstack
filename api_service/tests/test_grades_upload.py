@@ -11,6 +11,7 @@ from io import BytesIO, StringIO
 import pytest
 from quart.datastructures import FileStorage
 
+import api_common
 import models as M
 import settings
 from conftest import enrol, make_offering, make_user, set_event_window, ten_point_scheme
@@ -358,3 +359,27 @@ async def test_upload_clears_the_saved_credits_data_of_changed_grades(client, au
                         f"{HEADER}\nA,B,2024CSB1001,A\nC,D,2024CSB1002,NA\n")
     assert body["status"] == "OK", body
     assert [sc.student_id for sc in M.StudentCredits.select()] == [setup["ce2"].student_id]
+
+
+async def test_row_changed_during_the_upload_rolls_back_the_whole_upload(
+        client, auth, app, setup, monkeypatch):
+    for ce in (setup["ce1"], setup["ce2"]):
+        M.StudentCredits.create(student=ce.student, acad_session=SESSION, sgpa=8, cgpa=8,
+                                cred_earned=4, cred_registered=4, cred_earned_total=4)
+    real_update = api_common.update_entity
+
+    def update_after_someone_else(entity, obj, *args, **kwargs):
+        # Another user saves the second enrolment after the upload read it
+        if entity is M.CourseEnrollment and obj.id == setup["ce2"].id:
+            M.CourseEnrollment.update(txn_no=M.CourseEnrollment.txn_no + 1).where(
+                M.CourseEnrollment.id == obj.id).execute()
+        return real_update(entity, obj, *args, **kwargs)
+
+    monkeypatch.setattr(api_common, "update_entity", update_after_someone_else)
+    await auth.login("ins")
+    body = await upload(client, app, "ins", setup["co"].id, GOOD_CSV)
+    assert body["status"] != "OK"
+    assert "2024CSB1002 was changed by someone else" in body["body"]
+    assert grades(setup["ce1"], setup["ce2"]) == ["NA", "NA"]
+    assert M.GradeChange.select().count() == 0
+    assert M.StudentCredits.select().count() == 2

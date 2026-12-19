@@ -24,13 +24,19 @@ export default {
    * save button. Default label will be "Upload".
    * 'max_file_size_mb' is the max. file size allowed (in MB);
    * none if not supplied.
+   * 'prepare_file', if supplied, is an async function that turns the
+   * selected file into the Blob to upload (e.g. a smaller image). The size
+   * limit applies to that Blob.
    */
   props: ["destination", "upload_form_data", "file_key", 
-    "save_button_label", "max_file_size_mb"],
+    "save_button_label", "max_file_size_mb", "prepare_file"],
   emits: ["fu-file-uploaded", "fu-file-upload-error",
     "fu-file-reset", "fu-file-selected"],
   data: function() {
-    return { data_file: "", file_name: "", save_label: "Upload" };
+    // selection counts the files picked, so that a file still being
+    // prepared when another is picked is dropped
+    return { data_file: "", file_name: "", save_label: "Upload", selection: 0,
+             preparing: false };
   },
   async created() {
     if (this.save_button_label != undefined) {
@@ -42,6 +48,10 @@ export default {
       let vm = this;
       if (!vm.destination) {
         console.debug("No upload destination specified. Ignoring save.");
+        return;
+      }
+      if (vm.preparing) {
+        vm.setStatusMessage("Please wait: the file is still being prepared.", 'error');
         return;
       }
       if (vm.data_file == "" || vm.file_name == "") {
@@ -59,7 +69,7 @@ export default {
           payload.set(key, value);
         }
       }
-      payload.set(vm.file_key, vm.data_file, vm.data_file.name);
+      payload.set(vm.file_key, vm.data_file, vm.file_name);
 
       console.log("Uploading file.");
       vm.$http
@@ -86,18 +96,37 @@ export default {
         });
     },
     reset() {
+      this.selection++;
+      this.preparing = false;
       this.data_file = ""
       this.file_name = ""
       this.$emit("fu-file-reset");
       console.log("Clearing upload.");
     },
-    handleFile(e) {
+    async handleFile(e) {
       let files = e.target.files || e.dataTransfer.files;
       let errMsg = undefined;
+      let file = files[0];
+      const selection = ++this.selection;
+      // Until the new file is ready, the earlier one must not be uploaded
+      this.data_file = "";
+      this.file_name = "";
+      this.preparing = false;
+      if (file && this.prepare_file) {
+        this.preparing = true;
+        try {
+          file = await this.prepare_file(file);
+        } catch (err) {
+          console.log(err);
+          errMsg = "Could not read the selected file.";
+        }
+        if (selection != this.selection) return;
+        this.preparing = false;
+      }
       if (!files.length) {
         errMsg = "No file selected!";
-      } else if (this.max_file_size_mb != undefined &&
-          files[0].size > 1000000 * this.max_file_size_mb) {
+      } else if (errMsg == undefined && this.max_file_size_mb != undefined &&
+          file.size > 1000000 * this.max_file_size_mb) {
         errMsg = `Please select a file smaller than the max. allowed file size ${this.max_file_size_mb}MB`;
       }
       if (errMsg != undefined) {
@@ -106,13 +135,13 @@ export default {
         this.$emit("fu-file-upload-error", errMsg);
         return;
       }
-      this.data_file = files[0];
+      this.data_file = file;
       this.file_name = files[0].name;
       /**
        * A listener can react to this event, e.g., to display
        * the contents of the selected file before uploading.
        */
-      this.$emit("fu-file-selected", files[0]);
+      this.$emit("fu-file-selected", file);
     }
   }
 };

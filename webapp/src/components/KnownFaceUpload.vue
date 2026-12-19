@@ -3,7 +3,7 @@
     <p class="h6">Upload face photo</p>
     <p>Please ensure the following before uploading:</p>
     <ol>
-      <li>Only the .jpg format files are allowed.</li>
+      <li>Any photo your browser can open (such as JPEG or PNG) is accepted. It is converted to JPEG and reduced in size before upload.</li>
       <li>The photo should contain only ONE face.</li>
     </ol>
     <div class="row">
@@ -13,6 +13,7 @@
         v-on:fu-file-reset="file_reset"
         v-on:fu-file-uploaded="fileUploaded"
         @fu-file-selected="photoSelected"
+        :prepare_file="shrinkPhoto"
         max_file_size_mb="1"/>
       </div>
       <div class="col-md-6">
@@ -35,6 +36,13 @@
 
 <script>
 import FileUploader from "./FileUploader.vue";
+import { compress } from "../imageCompress.js";
+
+// FileUploader's limit for the photo (max_file_size_mb="1")
+const MAX_PHOTO_BYTES = 1000000;
+// [long edge px, JPEG quality] tried in turn until the photo fits; the last
+// always does
+const PHOTO_STEPS = [[1600, 0.85], [1600, 0.7], [1200, 0.7], [800, 0.7]];
 export default {
   name: "KnownFaceUpload",
   components: {
@@ -49,6 +57,20 @@ export default {
       (b)=>{ vm.photo = b}, vm.setStatusMessage)
   },
   methods: {
+    /**
+     * A phone photo (3-6 MB) is scaled to a 1600 px long edge, which keeps
+     * plenty of detail of the one face. Every photo is re-encoded (strict:
+     * false), as one already within 1600 px may still be over the 1 MB limit,
+     * and stepped down until it fits, so that a photo of any size is taken.
+     */
+    async shrinkPhoto(file) {
+      let blob;
+      for (const [maxEdge, quality] of PHOTO_STEPS) {
+        blob = await compress(file, { maxEdge, quality, strict: false });
+        if (blob.size <= MAX_PHOTO_BYTES) break;
+      }
+      return blob;
+    },
     file_reset() {
       console.log("File uploaded reset.");
     },

@@ -600,6 +600,12 @@ def _score(text):
     return round(score, 2)
 
 
+def _changed_meanwhile(roll_no):
+    """The error of an upload in which a row changed after it was read."""
+    return (f"The enrolment of {roll_no} was changed by someone else while the file "
+            "was processed. Please upload the file again.")
+
+
 @P.require("grades.upload")
 async def grades_upload():
     try:
@@ -743,8 +749,9 @@ async def grades_upload():
                     if changed:
                         old_grade = coe.grade
                         coe.grade = grade
+                        if apiVC.update_entity(DB.CourseEnrollment, coe) != 1:
+                            raise C.AcadStackException(_changed_meanwhile(roll_no))
                         record_grade_change(coe, old_grade, P.current_actor())
-                        apiVC.update_entity(DB.CourseEnrollment, coe)
 
                     # A blank score leaves the stored one as is
                     vals = {(k or "").strip(): v for k, v in row.items()}
@@ -756,7 +763,8 @@ async def grades_upload():
                             continue
                         if es:
                             es.score = score
-                            apiVC.update_entity(DB.EvalScore, es)
+                            if apiVC.update_entity(DB.EvalScore, es) != 1:
+                                raise C.AcadStackException(_changed_meanwhile(roll_no))
                         else:
                             apiVC.save_entity(DB.EvalScore(enrolment=coe, component=comps[c],
                                                            score=score))

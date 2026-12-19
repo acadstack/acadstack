@@ -94,10 +94,6 @@ export default {
                 .then(function(res) {
                 if (res.data.status == "OK") {
                     vm.feedbackstats = res.data.body.data;
-                    if(vm.$router.currentRoute.name=='feedback.stats') {
-                    let dd = {feedbackstats: vm.feedbackstats, form: vm.form};
-                    sessionStorage.GenerateCourseEnrolments = JSON.stringify(dd);
-                    }
                     vm.setStatusMessage("Found "+vm.feedbackstats.length+" records");
                 } else {
                     vm.setStatusMessage(res.data.body);

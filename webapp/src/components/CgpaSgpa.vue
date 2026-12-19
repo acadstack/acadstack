@@ -107,20 +107,7 @@ export default {
   };
   },
   mounted: function() {
-    if(this.$route.name=='cgpa.sgpa') {
-      if (sessionStorage.CgpaSgpa) {
-        let dd = JSON.parse(sessionStorage.CgpaSgpa);
-        this.enrolments = dd.enrolments;
-        this.missing = dd.missing || 0;
-        this.outdated = dd.outdated || 0;
-        this.shown_session = dd.shown_session || "";
-        this.search_crit = dd.search_crit;
-      } else {
-        this.reset();
-      }
-    } else {
-      this.reset();
-    }
+    this.reset();
   },
   methods: {
     search() {
@@ -134,11 +121,6 @@ export default {
             vm.missing = res.data.body.missing;
             vm.outdated = res.data.body.outdated;
             vm.shown_session = vm.search_crit.acad_session;
-            if(vm.$router.currentRoute.name=='cgpa.sgpa') {
-              let dd = {enrolments: vm.enrolments, missing: vm.missing, outdated: vm.outdated,
-                        shown_session: vm.shown_session, search_crit: vm.search_crit};
-              sessionStorage.CgpaSgpa = JSON.stringify(dd);
-            }
             vm.setStatusMessage("Found "+vm.enrolments.length+" records");
           } else {
             vm.setStatusMessage(res.data.body);
@@ -150,7 +132,6 @@ export default {
         });
     },
     reset() {
-      sessionStorage.CgpaSgpa = undefined;
       this.search_crit = {
         report_name: "GenerateCgpaSgpa",
         acad_session: "",

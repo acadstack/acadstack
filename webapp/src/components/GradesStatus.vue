@@ -89,10 +89,6 @@ export default {
                 .then(function(res) {
                 if (res.data.status == "OK") {
                     vm.gradesstatus = res.data.body.data;
-                    if(vm.$router.currentRoute.name=='grades.status') {
-                    let dd = {gradesstatus: vm.gradesstatus, grades_status: vm.grades_status};
-                    sessionStorage.GenerateCourseEnrolments = JSON.stringify(dd);
-                    }
                     vm.setStatusMessage("Found "+vm.gradesstatus.length+" records");
                 } else {
                     vm.setStatusMessage(res.data.body);
