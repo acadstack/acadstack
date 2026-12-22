@@ -1,9 +1,11 @@
 <!--
 Degree Requirements screen: the credits a degree requires, in total, per course
-type and in audit courses. A set applies to the students of its program and
-department (ALL: every department) whose entry year falls in its batch range
-(blank = no limit); a set for the department beats one for ALL. The regular
-transcript ends with how far the student meets their set.
+type and in audit courses. Each set is a curriculum. A set applies to the
+students of its program and department (ALL: every department) whose entry year
+falls in its batch range (blank = no limit); a set for the department beats one
+for ALL. A student can instead be held to a set of their own (its code, on the
+user details screen). The regular transcript ends with how far the student
+meets their set.
 -->
 <template>
   <div class="container-fluid">
@@ -20,7 +22,7 @@ transcript ends with how far the student meets their set.
             <label for="reqSel" class="form-label">Requirement set</label>
             <select id="reqSel" class="form-select" v-model.number="cur">
               <option v-for="(r, i) in reqs" :key="i" :value="i">
-                {{ r.name }} ({{ r.degree }}, {{ r.dept }}, batches {{ r.from_year || "any" }} to {{ r.until_year || "any" }})
+                {{ r.name }} [{{ r.code }}] ({{ r.degree }}, {{ r.dept }}, batches {{ r.from_year || "any" }} to {{ r.until_year || "any" }})
               </option>
             </select>
           </div>
@@ -72,6 +74,11 @@ transcript ends with how far the student meets their set.
           </div>
           <div class="row mb-3">
             <div class="col-md-3">
+              <label for="reqCode" class="form-label">Code</label>
+              <input id="reqCode" type="text" class="form-control" maxlength="30" v-model.trim="req.code"
+                title="Students held to this set by name it with this code" />
+            </div>
+            <div class="col-md-3">
               <label for="reqTotal" class="form-label">Minimum total credits</label>
               <input id="reqTotal" type="number" step="0.01" min="0" class="form-control" v-model="req.min_total_credits" />
             </div>
@@ -110,7 +117,8 @@ transcript ends with how far the student meets their set.
             offering is categorised as for the student; a repeat in an offering not categorised for them keeps the type
             of an earlier attempt. A course without a type counts only in the total. Audit credits are those of audited
             courses whose grade earns credit. Two sets of the same program and department may not share a batch.
-            Credits have at most 2 decimals.
+            Credits have at most 2 decimals. Each set needs its own code; a set that students are held to by its code
+            cannot be deleted or moved to a program or department they are not of.
           </p>
         </template>
       </div>
@@ -152,7 +160,7 @@ export default {
     },
     addSet() {
       this.reqs.push({
-        name: "New set", degree: "", dept: "ALL", from_year: "", until_year: "",
+        code: "", name: "New set", degree: "", dept: "ALL", from_year: "", until_year: "",
         min_total_credits: 0, min_audit_credits: 0, categories: [],
       });
       this.cur = this.reqs.length - 1;
@@ -160,6 +168,7 @@ export default {
     copySet() {
       const c = JSON.parse(JSON.stringify(this.req));
       c.name = `${c.name} (copy)`;
+      c.code = "";
       this.reqs.push(c);
       this.cur = this.reqs.length - 1;
     },
@@ -173,9 +182,13 @@ export default {
     // overlaps are checked when saving.
     problem(value) {
       const credits = n => Number.isFinite(n) && n >= 0 && Math.round(n * 100) / 100 === n;
+      const codes = new Set();
       for (const r of value) {
         const at = `Set ${r.name.trim() || "(unnamed)"}`;
         if (!r.name.trim()) return "Every set needs a name.";
+        if (!r.code) return `${at}: enter a code.`;
+        if (codes.has(r.code)) return `${at}: code ${r.code} is used by another set.`;
+        codes.add(r.code);
         if (!r.degree || !r.dept) return `${at}: choose a program and a department.`;
         for (const y of [r.from_year, r.until_year]) {
           if (y !== null && !/^\d{4}$/.test(y)) return `${at}: a batch is a 4-digit year.`;

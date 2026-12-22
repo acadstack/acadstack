@@ -85,7 +85,7 @@ def _grading_schemes_valid(v):
         for s in v)
 
 
-_REQUIREMENT_KEYS = {"name", "degree", "dept", "from_year", "until_year",
+_REQUIREMENT_KEYS = {"code", "name", "degree", "dept", "from_year", "until_year",
                      "min_total_credits", "min_audit_credits", "categories"}
 
 
@@ -95,10 +95,13 @@ def _credits_valid(v):
 
 
 def _degree_requirements_valid(v):
-    # The shape only; the codes and batch ranges are checked when the setting
-    # is saved (api_common.check_degree_requirements).
+    # The shape only; the list codes, batch ranges and the sets students are
+    # held to are checked when the setting is saved
+    # (api_common.check_degree_requirements). A set's code is what
+    # Person.curriculum names, so it is unique and fits that column.
     return type(v) is list and all(
         type(r) is dict and r.keys() == _REQUIREMENT_KEYS and
+        _text(r["code"]) and 1 <= len(r["code"]) <= 30 and
         type(r["name"]) is str and r["name"].strip() and
         all(type(r[k]) is str and r[k] for k in ("degree", "dept")) and
         all(y is None or (type(y) is str and re.fullmatch(r"\d{4}", y))
@@ -109,7 +112,7 @@ def _degree_requirements_valid(v):
             type(c["category"]) is str and c["category"] and _credits_valid(c["min_credits"])
             for c in r["categories"]) and
         len({c["category"] for c in r["categories"]}) == len(r["categories"])
-        for r in v)
+        for r in v) and len({r["code"] for r in v}) == len(v)
 
 
 # The policy of a grading scheme unless set otherwise (see
@@ -193,7 +196,8 @@ SETTINGS = {
                         "Grades and their rules, per program level and range of sessions."),
     "degree_requirements": ([], _degree_requirements_valid,
                             "Credits a degree requires, in total, by course type and in "
-                            "audit courses, per program, department and range of batches."),
+                            "audit courses, per program, department and range of batches; "
+                            "each set is a curriculum."),
 }
 
 _cache = {}

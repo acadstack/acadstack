@@ -193,6 +193,8 @@ NEW_ROUTES = {"get_permissions": ["SUP"], "save_role_permissions": ["SUP"],
               "download_transcript": LOGIN,
               # users.edit at any scope passes the gate; the body then needs users.edit:any
               "admin_gen_prk": LOGIN,
+              # The same for the curricula a student can be held to
+              "curricula": LOGIN,
               # no permission: the body requires a logged-in user
               "change_password": PUBLIC,
               # attendance.mark, like mark_attendance whose uploads they list and retry

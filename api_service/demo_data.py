@@ -199,18 +199,18 @@ def _seed_vocab():
                                attrs=attrs[0] if attrs else {})
 
 
-def _requirement(name, degree, dept, total, audit, **categories):
-    return {"name": name, "degree": degree, "dept": dept, "from_year": None,
+def _requirement(code, name, degree, dept, total, audit, **categories):
+    return {"code": code, "name": name, "degree": degree, "dept": dept, "from_year": None,
             "until_year": None, "min_total_credits": total, "min_audit_credits": audit,
             "categories": [{"category": c, "min_credits": n} for c, n in categories.items()]}
 
 
 # Sample degree requirements, for every batch.
 DEGREE_REQUIREMENTS = [
-    _requirement("B.Tech CSE", "BTE", "CSE", 160, 4, SC=22, GR=20, PC=60, PE=18, HC=6, HE=9, OC=12,
+    _requirement("BTE-CSE", "B.Tech CSE", "BTE", "CSE", 160, 4, SC=22, GR=20, PC=60, PE=18, HC=6, HE=9, OC=12,
                  CP=6),
-    _requirement("B.Tech", "BTE", "ALL", 160, 4, SC=22, GR=20, PC=55, PE=15, OC=12),
-    _requirement("M.Tech", "MTE", "ALL", 64, 0, PC=24, PE=12),
+    _requirement("BTE", "B.Tech", "BTE", "ALL", 160, 4, SC=22, GR=20, PC=55, PE=15, OC=12),
+    _requirement("MTE", "M.Tech", "MTE", "ALL", 64, 0, PC=24, PE=12),
 ]
 
 

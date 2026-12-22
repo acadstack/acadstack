@@ -159,6 +159,18 @@ Component for user details.
                 </select>
               </div>
             </div>
+            <div class="col" v-if="isStudent" >
+              <div>
+                <!-- The degree requirement set the student is held to; by batch unless set -->
+                <label for="st_curr">Curriculum</label>
+                <select class="form-select" id="st_curr" v-model="user.person.curriculum"
+                  :disabled="viewOnly || !hasPermission('users.edit:any')"
+                  title="The degree requirement set the transcript checks; by default the one of the student's batch">
+                  <option :value="null">By batch (default)</option>
+                  <option v-for="c in curriculumOptions" :value="c.code" :key="c.code">{{ c.name ? `${c.name} (${c.code})` : c.code }}</option>
+                </select>
+              </div>
+            </div>
             <div class="col" v-if="isStudent && user.advisor_name" >
               <div>
                 <label for="st_adv">Advisor</label>
@@ -302,7 +314,8 @@ export default {
       user: { person: { known_faces: [] } } ,
       student_enrollments: {},
       acad_sessions: [],
-      resetKeyInfo: null
+      resetKeyInfo: null,
+      curricula: []
     };
   },
   computed: {
@@ -324,6 +337,17 @@ export default {
     },
     isInstructor() {
       return this.roster.includes("instructor");
+    },
+    // The degree requirement sets of the student's program and department (or
+    // ALL), and the stored one even if it no longer fits the form, so that it
+    // shows; saving refuses a set that does not fit. Those who cannot change
+    // it (the sets are not loaded for them) see its code alone.
+    curriculumOptions() {
+      const p = this.user.person;
+      const fits = this.curricula.filter(c => c.degree == p.degree && [p.dept_name, "ALL"].includes(c.dept));
+      const name = this.hasPermission('users.edit:any') ? "Not for this program or department" : null;
+      return p.curriculum && !fits.some(c => c.code == p.curriculum)
+        ? [{ code: p.curriculum, name }, ...fits] : fits;
     }
   },
   async beforeRouteUpdate(to, from, next) {
@@ -344,6 +368,9 @@ export default {
       vm.reset();
     }
     vm.viewOnly = !vm.canSave;
+    if (vm.hasPermission('users.edit:any')) {
+      await vm.doHttp(true, "curricula", null, (b) => { vm.curricula = b; }, vm.setStatusMessage);
+    }
   },
   methods: {
     async load_student_academics() {
@@ -398,7 +425,7 @@ export default {
         }, vm.setStatusMessage)
     },
     reset() {
-      this.user = { person: { known_faces: [] } };
+      this.user = { person: { known_faces: [], curriculum: null } };
       this.photo_new = undefined;
       this.enrollments_loaded = false;
       this.resetKeyInfo = null;

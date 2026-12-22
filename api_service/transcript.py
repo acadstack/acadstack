@@ -91,11 +91,20 @@ def batch_range(req):
     return (-math.inf if lo is None else int(lo), math.inf if hi is None else int(hi))
 
 
-def resolve_requirement(reqs, degree, dept, year_of_entry):
+def resolve_requirement(reqs, degree, dept, year_of_entry, curriculum=None):
     """The degree requirement set for a student of this program, department and
-    entry year: one for the department beats one for ALL departments. None if
-    no set's batch range holds the year, or the student has no entry year (a
-    4-digit year)."""
+    entry year: the set whose code is curriculum (the student's own,
+    Person.curriculum) if given, else the one whose batch range holds the year,
+    one for the department beating one for ALL departments. None if no set's
+    batch range holds the year, or the student has no entry year (a 4-digit
+    year)."""
+    if curriculum:
+        # Saving a student or the sets keeps it naming a set that fits them
+        # (api_common.curriculum_error); a missing one is a broken invariant.
+        req = next((r for r in reqs if r["code"] == curriculum), None)
+        if req is None:
+            raise AcadStackException(f"Degree requirement set {curriculum} not found.")
+        return req
     if not (year_of_entry or "").isdigit():
         return None
     year = int(year_of_entry)

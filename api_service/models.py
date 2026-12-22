@@ -60,6 +60,10 @@ class Person(BaseModel):
     deg_type = ORM.CharField(max_length=10, null=True) # REG, DWM, DWC
     deg_type_spec = ORM.CharField(max_length=10, null=True)
     current_status = ORM.CharField(max_length=10, null=True) # REG, WTH, MDL
+    # The code of the degree requirement set (curriculum) the student is held
+    # to, for one other than their batch's; None: the set of their batch
+    # (transcript.resolve_requirement).
+    curriculum = ORM.CharField(max_length=30, null=True)
 
 
 class User(BaseModel):

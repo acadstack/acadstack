@@ -256,7 +256,8 @@ def _photo_data_uri(stu):
 def _requirements(stu, perf):
     """How far the student's record (perf, as get_student_courses_perf_filtered
     gives it) meets the degree requirement set for their program, department
-    and batch (transcript.requirement_status), with each course type's label;
+    and batch, or the set they are held to (transcript.requirement_status),
+    with the set's name and each course type's label;
     if the program has sets but none applies, {"defined": False} and the
     batch; None if the program has no set, so the transcript says nothing
     about them."""
@@ -264,7 +265,8 @@ def _requirements(stu, perf):
     reqs = ST.get("degree_requirements")
     if not any(r["degree"] == person.degree for r in reqs):
         return None
-    req = TR.resolve_requirement(reqs, person.degree, person.dept_name, person.year_of_entry)
+    req = TR.resolve_requirement(reqs, person.degree, person.dept_name, person.year_of_entry,
+                                 person.curriculum)
     if req is None:
         return {"defined": False, "batch": person.year_of_entry or "-"}
     sessions = perf["acad_sessions"]
@@ -274,7 +276,7 @@ def _requirements(stu, perf):
     types = apiVC.static_data_item("CourseTypes")
     for line in status["categories"]:
         line["label"] = apiVC.label_for_static_data_item(line["category"], types)
-    return {"defined": True, **status}
+    return {"defined": True, "name": req["name"], **status}
 
 
 @P.require("students.academics")

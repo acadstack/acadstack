@@ -512,7 +512,10 @@ CREATE TABLE public.person (
     category character varying(10),
     deg_type character varying(10),
     deg_type_spec character varying(10),
-    current_status character varying(10)
+    current_status character varying(10),
+    -- The code of the degree requirement set (curriculum) the student is held
+    -- to; NULL: the set of their program, department and batch
+    curriculum character varying(30)
 );
 
 CREATE SEQUENCE public.person_id_seq
