@@ -451,6 +451,53 @@ async def test_a_set_students_are_held_to_cannot_be_dropped_or_moved(client, sup
     assert settings.get("degree_requirements") == SETS
 
 
+@pytest.mark.parametrize("held", [{"role": "FAC"}, {"is_deleted": True}],
+                         ids=["not a student", "deleted"])
+async def test_a_set_only_others_are_held_to_can_be_dropped(client, sup, held):
+    # Their Curriculum field is out of reach, so they cannot hold the set
+    settings.save("degree_requirements", SETS)
+    stu = student(curriculum="NEW")
+    M.User.update(**held).where(M.User.id == stu.id).execute()
+    assert (await save(client, [SETS[0]]))["status"] == "OK"
+
+
+async def test_deleting_a_student_clears_their_set(client, sup):
+    settings.save("degree_requirements", SETS)
+    stu, other = student(curriculum="NEW"), make_user("s2", org_id="S2", curriculum="NEW")
+    body = await json_of(await client.post("/acadstack/user_delete", json={"ids": [stu.id]}))
+    assert body["status"] == "OK", body
+    assert (curriculum_of(stu), curriculum_of(other)) == (None, "NEW")
+
+
+async def test_a_role_change_away_from_student_clears_the_set(client, aca):
+    stu = student(curriculum="NEW")
+    body = await save_person(client, stu, curriculum="NEW", degree=None)
+    assert body["status"] == "ERROR", body  # still a student: the set must fit
+    stu = M.User.get_by_id(stu.id)
+    per = M.Person.get_by_id(stu.person_id)
+    body = await json_of(await client.post("/acadstack/user_save", json={
+        "id": stu.id, "txn_no": stu.txn_no, "role": "FAC",
+        "person": {"id": per.id, "txn_no": per.txn_no, "curriculum": "NEW", "degree": None}}))
+    assert body["status"] == "OK", body
+    assert curriculum_of(stu) is None
+
+
+async def test_a_role_change_without_the_person_record_clears_the_set(client, aca):
+    stu = student(curriculum="NEW")
+    body = await json_of(await client.post("/acadstack/user_save", json={
+        "id": stu.id, "txn_no": stu.txn_no, "role": "FAC"}))
+    assert body["status"] == "OK", body
+    assert curriculum_of(stu) is None
+
+
+async def test_upload_holds_no_one_but_students_to_a_set(client, aca):
+    held = student(curriculum="NEW")
+    body = await bulk_add_users(client, f"{USERS_HEADER},curriculum\n"
+                                "S1,s1,A,B,FAC,CSE,,,s1@example.com,NEW\n")
+    assert "Updated 1 users" in body["body"] and "Failed 0 records" in body["body"], body
+    assert curriculum_of(held) is None
+
+
 async def test_a_set_students_are_held_to_can_be_renamed_and_changed(client, sup):
     settings.save("degree_requirements", SETS)
     student(curriculum="NEW")

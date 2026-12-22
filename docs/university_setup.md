@@ -360,6 +360,7 @@ A student can be held to a set other than their batch's: a student moved to the 
 
 - The set must be of the student's program, for their department or `ALL`. A save that chooses another set is refused, and so is a change of the student's program or department that their set does not fit: change or clear the curriculum first.
 - A set that students are held to cannot be deleted, or moved to a program or department they are not of. The save names the set and how many students are held to it. Its name, batch range and minimums can change.
+- Only students count. Deleting a user, or changing their role to one that is not a student's (by hand or in an upload), clears their curriculum.
 - The course types still come from the offerings' *Crediting Categorization*, which matches students by their entry year. Usually both curricula use the same course types and differ only in their minimums, so nothing more is needed. If a course counts as one type in the old curriculum and another in the new, add a row for the moved student's entry year to that offering, as for a repeater.
 
 Buttons: **New set**, **Copy set**, **Delete set**, **Add course type** and, at the top, **Save**. Nothing is stored until you press **Save**.

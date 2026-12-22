@@ -554,10 +554,19 @@ def check_degree_requirements(reqs):
                                  "department, and their batch ranges overlap.")
         seen.append((r, lo, hi))
     # The students held to a set of their own (Person.curriculum) must still
-    # be held to one that fits them.
+    # be held to one that fits them. Only students the user details screen
+    # reaches count: a deleted user, or one whose role is not a student's,
+    # has no Curriculum field to clear. Deleting or un-studenting a user
+    # clears it, but a role can lose roster.student in the permissions and
+    # keep its users' sets, unchecked here. Left open, as unlikely and loud:
+    # if such a set is dropped and the role regains roster.student, the
+    # student's transcript reports the set missing until their Curriculum
+    # is cleared, which the field, shown again, allows.
     held = (M.Person.select(M.Person.curriculum, M.Person.degree, M.Person.dept_name,
                             M.ORM.fn.COUNT(M.Person.id).alias("n"))
-            .where(M.Person.curriculum.is_null(False))
+            .join(M.User, on=(M.User.person == M.Person.id))
+            .where(M.Person.curriculum.is_null(False) & (M.User.is_deleted != True) &
+                   M.User.role.in_(P.roles_with("roster.student")))
             .group_by(M.Person.curriculum, M.Person.degree, M.Person.dept_name))
     for p in held:
         error = curriculum_error(reqs, p.degree, p.dept_name, p.curriculum)

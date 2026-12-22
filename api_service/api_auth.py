@@ -400,11 +400,15 @@ USER_SELF_FIELDS = ["first_name", "last_name", "txn_no"]
 PERSON_EXCLUDED_FIELDS = ["id", "is_deleted", "ins_ts", "upd_ts", "txn_login_id"]
 
 
-def _check_curriculum(per):
+def _check_curriculum(per, role):
     """Raises AcadStackException unless the person's curriculum (the degree
     requirement set they are held to, blank for the set of their batch) fits
-    their program and department; blank is stored as None."""
+    their program and department; blank is stored as None. A user whose role
+    is not a student's is held to none: the Curriculum field is not shown
+    for them, so a set kept would be out of reach."""
     per.curriculum = per.curriculum or None
+    if role not in P.roles_with("roster.student"):
+        per.curriculum = None
     if per.curriculum:
         error = apiVC.curriculum_error(ST.get("degree_requirements"), per.degree,
                                        per.dept_name, per.curriculum)
@@ -463,23 +467,28 @@ async def user_save():
                     per = user_mod.person
                     old_degree = per.degree
                     C.update_model_skip_unknown(per, person_fd)
-                    _check_curriculum(per)
+                    _check_curriculum(per, user_mod.role)
                     if 1 != apiVC.update_entity(DB.Person, per):
                         return apiVC.error_json("Could not update. Please try again.")
                     apiVC.clear_credits_data_of_person(per, old_degree)
                 elif has_person:
                     per = DB.Person()
                     C.update_model_skip_unknown(per, person_fd)
-                    _check_curriculum(per)
+                    _check_curriculum(per, user_mod.role)
                     apiVC.save_entity(per)
                     user_mod.person = per
+                elif user_mod.person_id and \
+                        user_mod.role not in P.roles_with("roster.student"):
+                    # A role change without the person record (_check_curriculum)
+                    DB.Person.update(curriculum=None).where(
+                        DB.Person.id == user_mod.person_id).execute()
                 if apiVC.update_entity(DB.User, user_mod) != 1:
                     return apiVC.error_json("Could not update. Please try again.")
                 logging.debug("Updated DB.User details: {}".format(user_mod))
             else:
                 per = DB.Person()
                 C.update_model_skip_unknown(per, person_fd)
-                _check_curriculum(per)
+                _check_curriculum(per, user_fd.get("role"))
                 apiVC.save_entity(per)
                 logging.debug("Inserted Person: {}".format(per))
                 user_mod.person = per
@@ -622,7 +631,7 @@ async def bulk_add_users():
                             p.degree = row["degree"] or None
                             if has_curriculum:
                                 p.curriculum = row[CURRICULUM_COLUMN]
-                            _check_curriculum(p)
+                            _check_curriculum(p, row["role"])
                             p.save()
                             if existing:
                                 apiVC.clear_credits_data_of_person(p, old_degree)
@@ -753,9 +762,15 @@ async def user_delete():
     fd = await request.get_json(force=True)
     user_ids = fd.get("ids")
     if user_ids:
-        q = (DB.User.update({DB.User.is_deleted: True})
-             .where(DB.User.id.in_(user_ids)))
-        rc = q.execute()
+        with DB.db.atomic():
+            q = (DB.User.update({DB.User.is_deleted: True})
+                 .where(DB.User.id.in_(user_ids)))
+            rc = q.execute()
+            # A deleted user is out of reach of the user details screen, and
+            # saving the sets no longer checks them, so a set kept could go
+            # missing (check_degree_requirements)
+            DB.Person.update(curriculum=None).where(DB.Person.id.in_(
+                DB.User.select(DB.User.person).where(DB.User.id.in_(user_ids)))).execute()
         return apiVC.ok_json("Deleted {0} users!".format(rc))
     else:
         return apiVC.error_json("No user specified! Nothing to delete.")
