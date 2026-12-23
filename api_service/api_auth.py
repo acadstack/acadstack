@@ -41,6 +41,7 @@ def init_routes(bp:Blueprint):
     bp.add_url_rule('/user_find', view_func=user_find, methods=['POST'])
     bp.add_url_rule('/user/<int:my_id>', view_func=user_view, methods=['GET'])
     bp.add_url_rule('/user_save', view_func=user_save, methods=['POST'])
+    bp.add_url_rule('/curricula', view_func=curricula, methods=['GET'])
     bp.add_url_rule('/user_delete', view_func=user_delete, methods=['POST'])
     bp.add_url_rule('/instructor_lookup/<string:query_str>', view_func=instructor_lookup, methods=['GET'])
     bp.add_url_rule('/student_lookup/<path:query_str>', view_func=student_lookup, methods=['GET'])
@@ -379,12 +380,40 @@ async def user_view(my_id):
         return apiVC.error_json(msg)
 
 
+@P.require("users.edit")
+async def curricula():
+    """The degree requirement sets (curricula) a student can be held to, for
+    choosing one on the user details screen. Only those who edit any user
+    (users.edit:any) set a student's curriculum."""
+    if not P.current_actor().has("users.edit:any"):
+        return apiVC.error_json("Insufficient privileges to perform the operation!")
+    return apiVC.ok_json([{k: r[k] for k in ("code", "name", "degree", "dept", "from_year",
+                                             "until_year")}
+                          for r in ST.get("degree_requirements")])
+
+
 # Request fields that user_save copies onto the user and person records.
 # Users without users.edit:any may edit only their own names.
 USER_ADMIN_FIELDS = ["login_id", "email", "first_name", "last_name", "role",
                      "is_locked", "txn_no"]
 USER_SELF_FIELDS = ["first_name", "last_name", "txn_no"]
 PERSON_EXCLUDED_FIELDS = ["id", "is_deleted", "ins_ts", "upd_ts", "txn_login_id"]
+
+
+def _check_curriculum(per, role):
+    """Raises AcadStackException unless the person's curriculum (the degree
+    requirement set they are held to, blank for the set of their batch) fits
+    their program and department; blank is stored as None. A user whose role
+    is not a student's is held to none: the Curriculum field is not shown
+    for them, so a set kept would be out of reach."""
+    per.curriculum = per.curriculum or None
+    if role not in P.roles_with("roster.student"):
+        per.curriculum = None
+    if per.curriculum:
+        error = apiVC.curriculum_error(ST.get("degree_requirements"), per.degree,
+                                       per.dept_name, per.curriculum)
+        if error:
+            raise C.AcadStackException(f"Curriculum of {per.org_id}: {error}")
 
 
 @P.require("users.edit")
@@ -438,20 +467,28 @@ async def user_save():
                     per = user_mod.person
                     old_degree = per.degree
                     C.update_model_skip_unknown(per, person_fd)
+                    _check_curriculum(per, user_mod.role)
                     if 1 != apiVC.update_entity(DB.Person, per):
                         return apiVC.error_json("Could not update. Please try again.")
                     apiVC.clear_credits_data_of_person(per, old_degree)
                 elif has_person:
                     per = DB.Person()
                     C.update_model_skip_unknown(per, person_fd)
+                    _check_curriculum(per, user_mod.role)
                     apiVC.save_entity(per)
                     user_mod.person = per
+                elif user_mod.person_id and \
+                        user_mod.role not in P.roles_with("roster.student"):
+                    # A role change without the person record (_check_curriculum)
+                    DB.Person.update(curriculum=None).where(
+                        DB.Person.id == user_mod.person_id).execute()
                 if apiVC.update_entity(DB.User, user_mod) != 1:
                     return apiVC.error_json("Could not update. Please try again.")
                 logging.debug("Updated DB.User details: {}".format(user_mod))
             else:
                 per = DB.Person()
                 C.update_model_skip_unknown(per, person_fd)
+                _check_curriculum(per, user_fd.get("role"))
                 apiVC.save_entity(per)
                 logging.debug("Inserted Person: {}".format(per))
                 user_mod.person = per
@@ -518,6 +555,9 @@ def __format_row(row):
 
 USER_CSV_COLUMNS = ("org_id", "login_id", "first_name", "last_name", "role",
                     "department", "degree", "year_of_entry", "email")
+# Optional: the code of the degree requirement set the student is held to,
+# blank for the set of their batch. Without the column a user keeps theirs.
+CURRICULUM_COLUMN = "curriculum"
 
 
 def __user_row_error(row, codes):
@@ -558,9 +598,11 @@ async def bulk_add_users():
                 missing = [c for c in USER_CSV_COLUMNS if c not in (reader.fieldnames or [])]
                 if missing:
                     return apiVC.error_json(f"The file has no column {', '.join(missing)}.")
+                has_curriculum = CURRICULUM_COLUMN in reader.fieldnames
                 # Line 1 is the header
                 for line_no, row in enumerate(reader, start=2):
-                    row = {c: (row[c] or "").strip() for c in USER_CSV_COLUMNS}
+                    row = {c: (row[c] or "").strip() for c in USER_CSV_COLUMNS +
+                           ((CURRICULUM_COLUMN,) if has_curriculum else ())}
                     err = __user_row_error(row, codes)
                     if err:
                         failed.append(f"line {line_no}: {err}")
@@ -587,6 +629,9 @@ async def bulk_add_users():
                             p.dept_name = row["department"]
                             p.year_of_entry = row["year_of_entry"] or None
                             p.degree = row["degree"] or None
+                            if has_curriculum:
+                                p.curriculum = row[CURRICULUM_COLUMN]
+                            _check_curriculum(p, row["role"])
                             p.save()
                             if existing:
                                 apiVC.clear_credits_data_of_person(p, old_degree)
@@ -609,6 +654,8 @@ async def bulk_add_users():
                     except DB.ORM.DataError as derr:
                         logging.error(f"Skipping to next. {derr}")
                         failed.append(f"line {line_no}: a value is too long")
+                    except C.AcadStackException as aerr:
+                        failed.append(f"line {line_no}: {aerr}")
         finally:
             os.remove(file_path)  # Cleanup
 
@@ -715,9 +762,15 @@ async def user_delete():
     fd = await request.get_json(force=True)
     user_ids = fd.get("ids")
     if user_ids:
-        q = (DB.User.update({DB.User.is_deleted: True})
-             .where(DB.User.id.in_(user_ids)))
-        rc = q.execute()
+        with DB.db.atomic():
+            q = (DB.User.update({DB.User.is_deleted: True})
+                 .where(DB.User.id.in_(user_ids)))
+            rc = q.execute()
+            # A deleted user is out of reach of the user details screen, and
+            # saving the sets no longer checks them, so a set kept could go
+            # missing (check_degree_requirements)
+            DB.Person.update(curriculum=None).where(DB.Person.id.in_(
+                DB.User.select(DB.User.person).where(DB.User.id.in_(user_ids)))).execute()
         return apiVC.ok_json("Deleted {0} users!".format(rc))
     else:
         return apiVC.error_json("No user specified! Nothing to delete.")

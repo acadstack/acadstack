@@ -51,7 +51,7 @@ The **Fees** tab shows the fee payment records the student has submitted, with t
 ![The user form](../images/user_guide/staff-new-user.png)
 
 1. Enter the **Login ID**, **Role**, **Org. ID** (the roll number or employee number), **Email**, **First Name** and **Last Name**.
-2. For students enter the **Year-of-entry**. Choose the **Category** and **Department**, and the gender.
+2. For students enter the **Year-of-entry**. Choose the **Category** and **Department**, and the gender. Leave **Curriculum** at **By batch (default)** unless the student follows another batch's degree requirements, for example after moving to the new curriculum, a lateral entry or re-admission (see [A student on another curriculum](../university_setup.md#a-student-on-another-curriculum)).
 3. Press **Save**.
 
 **What to know**
@@ -202,7 +202,7 @@ All reports are under *Reports*. You see the ones your role may use. Most have a
 - The year of study is the semester divided by the `terms_per_year` setting, rounded up.
 - Audit courses are not listed. The top of each page is left blank for your letterhead; to change the layout, your administrator can put their own copy of `semester_grades.html` (grade card) or `transcript.html` (copied from `api_service/report_templates`) in the `report_templates` folder of the upload folder.
 - A student's own copy leaves out the grades of sessions whose results are not declared, are withheld, or wait for their feedback.
-- The transcript of the regular degree ends with whether the student meets the degree requirements of their program, department and batch, with the credits earned and required in total, in audit courses and for each course type. The administrator sets these up; see [Degree requirements](../university_setup.md#degree-requirements).
+- The transcript of the regular degree ends with whether the student meets the degree requirements (curriculum) of their program, department and batch, or the one chosen on their record, with the credits earned and required in total, in audit courses and for each course type. The administrator sets these up; see [Degree requirements](../university_setup.md#degree-requirements).
 
 ![A credits report](../images/user_guide/staff-credits-report.png)
 

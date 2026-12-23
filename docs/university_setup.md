@@ -331,11 +331,12 @@ A save is refused if it would change the grading rules that apply to a session t
 
 *University → Degree Requirements*
 
-A requirement set states the credits a degree requires: a minimum in total, a minimum of audit credits, and a minimum for each course type you list (the codes of *Lists → CourseTypes*, such as program core, program elective or open elective). The regular transcript ends with a row that says whether the student meets their set, and shows their earned and required credits for each line. Minor and concentration transcripts have no such row. A new installation has no sets.
+A requirement set is a **curriculum**: the credits a degree requires. It holds a minimum in total, a minimum of audit credits, and a minimum for each course type you list (the codes of *Lists → CourseTypes*, such as program core, program elective or open elective). The regular transcript ends with a row that names the student's set, says whether they meet it, and shows their earned and required credits for each line. Minor and concentration transcripts have no such row. A new installation has no sets.
 
 For each set you choose:
 
-- **Name**, for your own reference.
+- **Name**, for your own reference, as the transcript prints it. You can change it at any time.
+- **Code**, unique among the sets, up to 30 characters, such as `BTE-CSE-2024`. A student held to a set of their own names it by its code (see [A student on another curriculum](#a-student-on-another-curriculum)). **Copy set** leaves the code empty, so the copy needs its own.
 - **Program** and **Department**. `ALL` makes the set apply to every department of the program. A set for the student's own department beats one for `ALL`, and the two may cover the same batches. For example, with one set for `ALL` and one for `CSE`, CSE students are held to the CSE set and the students of every other department to the `ALL` set. The two sets are not combined: the department's set applies alone, with its own minimums and course types. For a batch the department's set does not cover, its students are held to the `ALL` set if that covers it.
 - **From batch** and **Until batch**: the entry years (`year_of_entry`) the set applies to. Leave either blank for no limit. A student is held to the set of their batch, so when the rules change, add a new set from the first batch they apply to and end the old one at the batch before. Two sets of the same program and department may not share a batch; such a save is refused.
 - **Minimum total credits**, **Minimum audit credits**, and a minimum for each course type, with at most 2 decimals. Course types are optional. A set without any checks only the total and audit credits, and the transcript row shows only those two. A set without course types whose two minimums are 0 is met by every student it applies to.
@@ -348,6 +349,19 @@ How credits are counted:
 - An audited course counts toward the audit credits when its grade earns credit (category **Pass** or **Credit, no GPA** in the grading scheme). In the default scheme, NP earns credit for UG programs only. An audited course whose credits are not known counts 0.
 - A student's own copy counts only the results it shows.
 - When the student's program has sets but none applies to their department and batch, the row says that degree requirements are not defined for their program, department and batch. A program with no set gets no row.
+
+#### Two curricula at once
+
+When a program's rules change, the old and the new curriculum run side by side until the last old batch graduates. Keep the old set and end its batch range at the last batch it applies to. Add the new set from the first batch the new rules apply to, for example `B.Tech CSE 2020` for batches 2020 to 2023 and `B.Tech CSE 2024` from 2024. Each student is held to the set of their batch.
+
+#### A student on another curriculum
+
+A student can be held to a set other than their batch's: a student moved to the new curriculum, a lateral entrant who joins an older batch's curriculum, or a re-admitted student. Choose the set under **Curriculum** on the student's record (*Users → Find User*), or give its code in the `curriculum` column of an upload (see [Add Users](#8-add-users)). **By batch (default)** returns them to the set of their batch.
+
+- The set must be of the student's program, for their department or `ALL`. A save that chooses another set is refused, and so is a change of the student's program or department that their set does not fit: change or clear the curriculum first.
+- A set that students are held to cannot be deleted, or moved to a program or department they are not of. The save names the set and how many students are held to it. Its name, batch range and minimums can change.
+- Only students count. Deleting a user, or changing their role to one that is not a student's (by hand or in an upload), clears their curriculum.
+- The course types still come from the offerings' *Crediting Categorization*, which matches students by their entry year. Usually both curricula use the same course types and differ only in their minimums, so nothing more is needed. If a course counts as one type in the old curriculum and another in the new, add a row for the moved student's entry year to that offering, as for a repeater.
 
 Buttons: **New set**, **Copy set**, **Delete set**, **Add course type** and, at the top, **Save**. Nothing is stored until you press **Save**.
 
@@ -403,6 +417,7 @@ S2601,s2601,Meera,Nair,STU,PHY,BSC,2026,meera.nair@riverside.example
 | `degree` | A program code from **Lists → Degrees**. Leave empty for staff. |
 | `year_of_entry` | The four-digit year the student joined, such as `2026`. Leave empty for staff. |
 | `email` | The person's email address. Unique, up to 150 characters. |
+| `curriculum` | Optional column. The code of the degree requirement set the student is held to instead of their batch's (see [A student on another curriculum](#a-student-on-another-curriculum)). Leave the cell empty for the set of their batch. Without the column, an existing student keeps the set they have. |
 
 ### Upload
 
@@ -413,7 +428,7 @@ AcadStack answers with a count, for example: "Created 5 new users. Updated 0 use
 
 ### What to know
 
-- **Wrong rows are skipped; the others are saved.** The message lists each skipped row by its line number in the file, with the reason: an unknown role, department or degree code, a year that is not four digits, or an `org_id`, `login_id` or email address already used by someone else. Fix those rows and upload the file again; the rows already saved are then updated, not duplicated.
+- **Wrong rows are skipped; the others are saved.** The message lists each skipped row by its line number in the file, with the reason: an unknown role, department or degree code, a year that is not four digits, a `curriculum` that is not a set of the student's program and department (also an earlier one their new program or department does not fit), or an `org_id`, `login_id` or email address already used by someone else. Fix those rows and upload the file again; the rows already saved are then updated, not duplicated.
 - **A missing column refuses the whole file.** The message names the column.
 - **A second upload updates.** A row whose `org_id` or `login_id` already exists updates that person's details and does not change their password. The message lists them under "Updated".
 - **New students are marked Registered.** A new user whose role holds `roster.student` gets the status **Registered**, so the student lookup and bulk enrolment find them. An upload that updates an existing person leaves their status as it is.

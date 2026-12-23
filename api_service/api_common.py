@@ -520,8 +520,9 @@ def check_grading_schemes(schemes):
 def check_degree_requirements(reqs):
     """Raises ValueError if a value for the degree_requirements setting names a
     program, department or course type not in its list, has a batch range that
-    ends before it starts, or has two sets of the same program and department
-    whose batch ranges overlap (so a student matches at most one). A code
+    ends before it starts, has two sets of the same program and department
+    whose batch ranges overlap (so a student matches at most one), or drops or
+    moves a set that students are held to (Person.curriculum). A code
     hidden in its list is accepted if the stored value already uses it, so
     that hiding, say, a discontinued program leaves its sets savable. A value
     of the wrong shape is left for settings.save to refuse."""
@@ -552,6 +553,39 @@ def check_degree_requirements(reqs):
                 raise ValueError(f"{t['name']} and {name} are for the same program and "
                                  "department, and their batch ranges overlap.")
         seen.append((r, lo, hi))
+    # The students held to a set of their own (Person.curriculum) must still
+    # be held to one that fits them. Only students the user details screen
+    # reaches count: a deleted user, or one whose role is not a student's,
+    # has no Curriculum field to clear. Deleting or un-studenting a user
+    # clears it, but a role can lose roster.student in the permissions and
+    # keep its users' sets, unchecked here. Left open, as unlikely and loud:
+    # if such a set is dropped and the role regains roster.student, the
+    # student's transcript reports the set missing until their Curriculum
+    # is cleared, which the field, shown again, allows.
+    held = (M.Person.select(M.Person.curriculum, M.Person.degree, M.Person.dept_name,
+                            M.ORM.fn.COUNT(M.Person.id).alias("n"))
+            .join(M.User, on=(M.User.person == M.Person.id))
+            .where(M.Person.curriculum.is_null(False) & (M.User.is_deleted != True) &
+                   M.User.role.in_(P.roles_with("roster.student")))
+            .group_by(M.Person.curriculum, M.Person.degree, M.Person.dept_name))
+    for p in held:
+        error = curriculum_error(reqs, p.degree, p.dept_name, p.curriculum)
+        if error:
+            raise ValueError(f"{p.n} student(s) of {p.degree}, {p.dept_name} are held to set "
+                             f"{p.curriculum}: {error} Change or clear their curriculum first.")
+
+
+def curriculum_error(reqs, degree, dept, code):
+    """Why a student of this program and department cannot be held to the
+    degree requirement set with this code (Person.curriculum); None if they
+    can: the set must be of their program, for their department or ALL."""
+    req = next((r for r in reqs if r["code"] == code), None)
+    if req is None:
+        return f"there is no degree requirement set {code}."
+    if req["degree"] != degree or req["dept"] not in (dept, "ALL"):
+        return (f"set {code} is for {req['degree']}, {req['dept']}, not for "
+                f"{degree}, {dept}.")
+    return None
 
 
 def static_data_item(item_key):

@@ -34,6 +34,7 @@ Component for uploading users.
               <div class="col">Degree</div>
               <div class="col">Year of entry</div>
               <div class="col-md-2">Email</div>
+              <div class="col">Curriculum</div>
             </div>
             <p v-if="result.length == 0">Nothing to show yet!</p>
             <div class="row row-striped" v-for="(r, idx) in result" :key="idx">
@@ -47,6 +48,7 @@ Component for uploading users.
               <div class="col">{{r.degree}}</div>
               <div class="col">{{r.year_of_entry}}</div>
               <div class="col-md-2">{{r.email}}</div>
+              <div class="col">{{r.curriculum}}</div>
             </div>
           </div>
         </div>

@@ -86,7 +86,7 @@
     <table class="summary">
         {% if requirements.defined %}
         {% set r = requirements %}
-        <tr><td class="subject" colspan="{{ r.categories | length + 3 }}">DEGREE REQUIREMENTS :
+        <tr><td class="subject" colspan="{{ r.categories | length + 3 }}">DEGREE REQUIREMENTS ({{ r.name | upper }}) :
             {{ "MET" if r.met else "NOT MET" }}</td></tr>
         <tr><td style="width: 18%">CREDITS</td>
             {% for c in r.categories %}<td>{{ c.label | upper }}</td>{% endfor %}
