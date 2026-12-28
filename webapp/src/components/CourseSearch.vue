@@ -1,0 +1,194 @@
+<!--
+Component for searching the existing courses.
+
+@author Balwinder Sodhi
+-->
+<template>
+  <div class="container-fluid">
+    <h6>Find Existing Courses</h6>
+    <form @submit.prevent="find(false)" v-if="this.$route.name=='cour.find'">
+      <div class="row mb-2">
+        <div class="col-md-1">
+          <div>
+            <label for="crs_cd">Code</label>
+            <input type="text" class="form-control" id="crs_cd" v-model.trim="course.code" />
+          </div>
+        </div>
+        <div class="col">
+          <div>
+            <label for="crs_tt">Title</label>
+            <input type="text" class="form-control" id="crs_tt" v-model.trim="course.title" />
+          </div>
+        </div>
+        <div class="col-md-2">
+          <div>
+            <label for="crs_ltp">Credits ({{ (SD.CreditStructure || []).join("-") }})</label>
+            <div class="input-group">
+              <input type="text" class="form-control" id="crs_ltp" v-model.trim="course.ltp"
+                title="Parts from the left, e.g. 3-1-0; leave a part empty to match any value" />
+            </div>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <div>
+            <label for="crs_status">Status</label>
+            <select class="form-select" id="crs_status" v-model.trim="course.status">
+              <option
+                v-for="cs in SD.CourseStatuses"
+                v-bind:value="cs.id"
+                :key="cs.id"
+              >{{ cs.value }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <div class="mt-4">
+            <button class="btn btn-outline-success me-2" type="submit">
+              <i class="bi bi-search"></i>
+            </button>
+            <button class="btn btn-outline-danger" @click="reset" type="reset">
+              <i class="bi bi-eraser"></i>
+            </button>
+          </div>
+        </div>
+      </div> 
+    </form>
+
+    <div class="card">
+      <div class="card-header">
+        Results
+        <span class="float-end">
+          <button
+            class="btn btn-outline-info btn-sm me-4"
+            v-if="course.pg_no > 1"
+            @click="prev_pg"
+          >Prev</button>
+          <button
+            class="btn btn-outline-info btn-sm me-4"
+            v-if="results.has_next"
+            @click="next_pg"
+          >Next</button>
+        </span>
+      </div>
+      <div class="card-body">
+        <div class="row hdr-row border-bottom border-info">
+          <div class="col-md-1">S#</div>
+          <div class="col">Course</div>
+          <div class="col-md-2">Status</div>
+        </div>
+        <p v-if="results.courses.length == 0">Nothing to show yet!</p>
+        <div class="row row-striped mt-4" v-for="(r, i) in results.courses" :key="r.id">
+          <div class="col-md-1">{{(results.pg_no - 1) * results.pg_size + i + 1}}</div>
+          <div class="col">
+            <a :href="'#/cour.detail/'+r.id">{{r.code + " :: " + r.title + " :: "+ r.ltp}}</a>
+          </div>
+          <div class="col-md-2">{{labelFor(SD.CourseStatuses, r.status)}}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+export default {
+  name: "CourseSearch",
+  data: function() {
+    return {
+      course: { pg_no: 1 },
+      results: { courses: [], has_next: false },
+      markedItems: [],
+    };
+  },
+  beforeRouteUpdate(to, from, next) {
+    console.log("CourseSearch.beforeRouteUpdate");
+    // just use `this`
+    // this.name = to.params.name;
+    next();
+  },
+  created: function() {
+    console.log("Creating CourseSearch");
+    // Alias 'this' for accessing in promises
+    // var vm = this;
+  },
+  mounted: function() {
+    console.log(`Current route: ${this.$route.name}`)
+    if(this.$route.name=='cour.find'){
+      if (sessionStorage.couCourse) {
+        this.course = JSON.parse(sessionStorage.couCourse);
+      }
+      this.results = { courses: [], has_next: false };
+    }
+    else{
+      this.find(false);
+    }
+  },
+  methods: {
+    deleteMarked() {
+      let vm = this;
+      if (
+        confirm("Deleted all selected " + vm.markedItems.length + " items?")
+      ) {
+        let vm = this;
+        vm.$http
+          .post("course_delete", {ids: vm.markedItems})
+          .then(function(res) {
+            if (res.data.status == "OK") {
+              vm.markedItems = [];
+              vm.find(false); // Refresh results from server
+            } else {
+              vm.setStatusMessage(res.data.body);
+            }
+          })
+          .catch(function(error) {
+            console.log(error);
+            vm.setStatusMessage("Error occurred when contacting the server.");
+          });
+      } else {
+        vm.markedItems = [];
+      }
+    },
+    next_pg() {
+      this.course.pg_no += 1;
+      this.find(true);
+    },
+    prev_pg() {
+      this.course.pg_no -= 1;
+      this.find(true);
+    },
+    find(is_paging) {
+      let vm = this;
+      if (!is_paging) vm.course.pg_no = 1;
+      sessionStorage.couCourse = JSON.stringify(vm.course);
+      if(this.$route.name!='cour.find'){
+        var user = vm.currentUser;
+        vm.course.author = user.id;
+        vm.results.courses = [];
+      }
+      vm.results.courses = [];
+      vm.$http
+        .post("cour_find", vm.course)
+        .then(function(res) {
+          if (res.data.status == "OK") {
+            vm.results = res.data.body;
+          } else {
+            vm.setStatusMessage(res.data.body);
+          }
+        })
+        .catch(function(error) {
+          console.log(error);
+          vm.setStatusMessage("Error occurred when contacting the server.");
+        });
+    
+    },
+    reset() {
+      this.results = { courses: [], has_next: false };
+      this.course = { pg_no: 1 };
+      sessionStorage.removeItem("couCourse");
+    },
+    onAction(act) {
+      let vm = this;
+      vm.setStatusMessage("TODO: Action to be performed: "+act);
+    }
+  }
+};
+</script>

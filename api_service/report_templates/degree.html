@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<html>
+ <head>
+<title>Degree Certificate</title>		
+	<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+	<style>
+		@font-face {
+			font-family: 'CloisterBlack BT';
+			font-style: normal;
+			font-weight: 400;
+			src: local('CloisterBlack BT'), url('{{static_file_path}}/Tt0757m_.woff') format('woff');
+			}
+
+			@font-face {
+				    font-family: 'Simpler';
+				    font-style: normal;
+				    font-weight: 900;
+				    src: local('Simpler'), url('{{static_file_path}}/Simpler-Bold.woff') format('woff');
+				}
+
+			@font-face {
+				    font-family: 'Narad-Italic';
+				    font-style: normal;
+				    font-weight: 900;
+				    src: local('Narad-Italic'), url('{{static_file_path}}/Narad Italic.ttf') format('ttf');
+				}
+			@font-face {
+				    font-family: 'Nirmala';
+				    font-style: normal;
+				    font-weight: 900;
+				    src: local('Nirmala'), url('{{static_file_path}}/Nirmala.ttf') format('ttf');
+				}
+			.container {
+							position: relative;width: 100%;max-width: 960px;margin: 0 auto;padding: 2px;box-sizing: border-box; }
+							.column,.columns { width: 100%;float: left;box-sizing: border-box; padding:10px;}
+								/* For devices larger than 400px */
+							@media (min-width: 400px) {.container {width: 85%;padding: 0; }}
+									/* For devices larger than 550px */
+							@media (min-width: 550px) { .container {width: 80%; }.column,.columns {margin-left: 4%; }
+							.column:first-child,.columns:first-child { margin-left: 0; }
+
+							.one.column,
+							.one.columns                    { width: 4.66666666667%; }
+							.two.columns                    { width: 13.3333333333%; }
+							.three.columns                  { width: 22%;            }
+							.four.columns                   { width: 30.6666666667%; }
+							.five.columns                   { width: 39.3333333333%; }
+							.six.columns                    { width: 48%;            }
+							.seven.columns                  { width: 56.6666666667%; }
+							.eight.columns                  { width: 65.3333333333%; }
+							.nine.columns                   { width: 74.0%;          }
+							.ten.columns                    { width: 82.6666666667%; }
+							.eleven.columns                 { width: 91.3333333333%; }
+							.twelve.columns                 { width: 100%; margin-left: 0; }
+
+							.one-third.column               { width: 30.6666666667%; }
+							.two-thirds.column              { width: 65.3333333333%; }
+							.one-half.column                { width: 48%; }
+
+									  /* Offsets */
+							.offset-by-one.column,
+							.offset-by-one.columns          { margin-left: 8.66666666667%; }
+							.offset-by-two.column,
+							.offset-by-two.columns          { margin-left: 17.3333333333%; }
+							.offset-by-three.column,
+							.offset-by-three.columns        { margin-left: 26%;            }
+							.offset-by-four.column,
+							.offset-by-four.columns         { margin-left: 34.6666666667%; }
+							.offset-by-five.column,
+							.offset-by-five.columns         { margin-left: 43.3333333333%; }
+							.offset-by-six.column,
+							.offset-by-six.columns          { margin-left: 52%;            }
+							.offset-by-seven.column,
+							.offset-by-seven.columns        { margin-left: 60.6666666667%; }
+							.offset-by-eight.column,
+							.offset-by-eight.columns        { margin-left: 69.3333333333%; }
+							.offset-by-nine.column,
+							.offset-by-nine.columns         { margin-left: 78.0%;          }
+							.offset-by-ten.column,
+							.offset-by-ten.columns          { margin-left: 86.6666666667%; }
+							.offset-by-eleven.column,
+							.offset-by-eleven.columns       { margin-left: 95.3333333333%; }
+
+							.offset-by-one-third.column,
+							.offset-by-one-third.columns    { margin-left: 34.6666666667%; }
+							.offset-by-two-thirds.column,
+							.offset-by-two-thirds.columns   { margin-left: 69.3333333333%; }
+
+							.offset-by-one-half.column,
+							.offset-by-one-half.columns     { margin-left: 52%; }
+				}
+				
+					.blue {
+									color:#0470c7;font-size: 32px;font-family: 'CloisterBlack BT', Arial;
+								}
+					.red {
+									color:#db1207; font-size: 32px;font-family: 'CloisterBlack BT', Arial;
+								}
+					 .setmargin {margin-top: 5px;}
+					.hiblue {
+									color:#0470c7;font-size: 20px;font-family: 'Narad-Italic', Arial;
+								}
+					.hired {
+									color:#db1207; font-size: 25px;font-family: 'Nirmala', Arial;
+								}
+					.siblue {
+							color:#0470c7;font-size: 28px;
+						}
+					.sired {
+									color:#db1207; font-size: 28px;
+						}
+					.siblack {
+							color:#000000;font-size: 38px;font-family: 'Nirmala', Arial;
+						}
+		</style>
+		 <!-- <link href="http://fonts.cdnfonts.com/css/cloisterblack-bt" rel="stylesheet"> -->
+    </head>
+    <body>	
+		
+		<div class="container">
+			<div class="myContainer">
+				<div class="row top">
+					<div class="six columns" >
+						<h3  style="font-size: 18px;"><i>Sr. No. {{doc_sr_no | e}}  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+							 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+							&nbsp;&nbsp;&nbsp;&nbsp;Entry No. {{entry_no.upper() | e}}</i></h3>
+					</div>
+				</div>
+				<div class="row">
+					<div class="twelve columns ">
+						  <center><img src="{{static_file_path}}/final-logo.jpg" width="180px" height="180px"/></center>
+					</div>
+
+				<div class="twelve columns ">
+						&nbsp;&nbsp;&nbsp;
+				  </div>
+				  <!--<div class="three columns ">
+					&nbsp;&nbsp;&nbsp;
+			  	</div>-->
+					
+					<div class="twelve columns">						
+							<center><h2 style="font-size: 32px;font-family: 'Simpler';margin-bottom: 10px;"><b>The Board of Governors</b></h2>
+								{% if institute_name %}
+								<h3 style="padding-top: 5px;font-size: 32px;font-family: 'CloisterBlack BT', Arial;margin-bottom: 10px;margin-top: 10px;">of the</h3>
+										<h1 style="font-size: 35px;padding-left: 10px;padding-right: 10px;padding-top: 5px;font-family: 'Simpler';margin-bottom: 10px;margin-top: 10px;"><b>{{institute_name.upper() | e}}</b></h1>
+								{% endif %}
+										<p class="setmargin blue" style="color:#0470c7;font-size: 32px;">upon the recommendation of the Senate hereby confers on</p>
+										<h2 style="font-size: 33px;font-family: 'Simpler';"><b>{{name.upper() | replace("_", "") | e }} </b></h2>
+										{% if degree_level == "PHD" %}
+											<p class="blue" >the Degree of </h3>
+											<p class="red" style="margin: 3px;">{{printed_name | e}}  </h3>
+											<p class="blue" style="margin: 3px;">for thesis entitled </h3>
+											<h3 class="sired" style="padding-left: 60px;padding-right: 60px;font-family: 'Simpler';font-weight: bold;font-size: 20px;text-indent:-40px;line-height:25px;"><b>{{thesis_title.upper() | e}}</b></h3>
+										{% else %}
+											<p class="blue" >the Degree of </h3>
+											<p class="red" style="margin: 3px;">{{printed_name | e}} </h3>
+											<p class="blue" style="margin: 3px;">in </h3>
+											<p class="red" style="margin: 3px;">{{dept_name | e}}</p>
+										{% if specialisation %}
+												<p class="red" style="margin: 3px;">({{specialisation | e}})</h3>
+										{% endif %}
+										{% if min_con_specialization %}
+											<p class="blue" style="margin: 3px;">with </h3><br>
+											<p class="red" style="margin: 3px;">{{min_con_specialization | e}}</h3>
+										{% endif %}
+										{% endif %}
+										<div class="twelve columns ">
+											&nbsp;&nbsp;&nbsp;
+									   </div><br/>
+										<p class="blue" style="line-height: 20px;">on having fulfilled the requirements.</p>
+										{% if institute_place %}
+										<p class="blue" style="line-height: 5px;">Given at {{institute_place | e}}</p>
+										{% endif %}
+										{% if convocation_date %}
+										<p class="blue" style="line-height: 10px;font-size: 32px;">on {{convocation_date | e}}.</p>
+										{% endif %}
+								</center>
+					</div>
+					 <!--<div class="twelve columns ">
+						  &nbsp;&nbsp;&nbsp;
+					</div>
+					<div class="twelve columns ">
+						  &nbsp;&nbsp;&nbsp;
+					</div> -->
+					{% if not min_con_specialization %}
+							<div class="twelve columns ">
+								&nbsp;&nbsp;&nbsp;
+							</div>
+							<div class="twelve columns ">
+								&nbsp;&nbsp;&nbsp;
+							</div>
+							<!--<div class="twelve columns ">
+								&nbsp;&nbsp;&nbsp;
+							</div>-->
+					{% else %}
+							<!--<div class="twelve columns ">
+								&nbsp;&nbsp;&nbsp;
+							</div>-->
+							<!--<div class="twelve columns ">
+								&nbsp;&nbsp;&nbsp;
+							</div>-->
+					{% endif %}
+ 						<div class="twelve columns footer">
+						<img src="{{static_file_path}}/reg-sign1.png" style="Padding-left:90px;">
+						<img src="{{static_file_path}}/direct-sign.png" style="Padding-left:120px;">
+						<img src="{{static_file_path}}/bog-sign.jpg" style="Padding-left:220px;">
+						<center><p style="font-family: 'CloisterBlack BT', Arial;font-size: 30px;margin: none;margin-bottom: 10px;margin-top: 1px;">Registrar  
+						&nbsp;&nbsp;&nbsp; &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+						Chairman, Senate &nbsp;&nbsp; &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+						Chairman, Board of Governors</p></center>
+						</div>
+				</div>
+				{% if specialisation %}
+					<div class="one columns ">
+						&nbsp;&nbsp;&nbsp;
+			  		</div>
+				{% elif not min_con_specialization %}
+					<div class="twelve columns ">
+						&nbsp;&nbsp;&nbsp;
+					</div>
+			  {% endif %}
+			</div>
+			{% if min_con_specialization %}
+						<div class="six columns ">
+							&nbsp;&nbsp;&nbsp;
+					   </div>
+			{% endif %}
+			{% if degree_level == "PHD" %}
+						<div class="six columns ">
+							&nbsp;&nbsp;&nbsp;
+					   </div>
+			{% endif %}
+			<div class="twelve columns ">
+					&nbsp;&nbsp;&nbsp;
+		  	</div> 
+		</div>
+
+    </body>
+  </html>

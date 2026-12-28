@@ -1,0 +1,378 @@
+[
+    {
+        "label": "Find User",
+        "href": "#/user.find",
+        "perm": "users.find",
+        "menu": "Users",
+        "group": "Find"
+    },
+    {
+        "label": "Find Students",
+        "href": "#/std.find",
+        "perm": "students.find",
+        "menu": "Users",
+        "group": "Find"
+    },
+    {
+        "label": "New User",
+        "href": "#/user.detail",
+        "perm": "users.edit:any",
+        "menu": "Users",
+        "group": "Add"
+    },
+    {
+        "label": "Add Users",
+        "href": "#/add.users",
+        "perm": "users.bulk_add",
+        "menu": "Users",
+        "group": "Add"
+    },
+    {
+        "label": "Upload User Faces",
+        "href": "#/kf.zip.upload",
+        "perm": "faces.bulk_add",
+        "menu": "Users",
+        "group": "Add"
+    },
+    {
+        "label": "Manage Batch Advisors",
+        "href": "#/mba",
+        "perm": "advisors.assign",
+        "menu": "Users",
+        "group": "Other"
+    },
+    {
+        "label": "Profile Photo",
+        "href": "#/myphoto",
+        "perm": "faces.add",
+        "menu": "Users",
+        "group": "Other"
+    },
+    {
+        "label": "Courses Offered For Enrolment",
+        "href": "#/co.find",
+        "perm": "offerings.view",
+        "menu": "Courses",
+        "group": "Offerings"
+    },
+    {
+        "label": "Offer a Course For Enrolment",
+        "href": "#/co.detail",
+        "perm": "offerings.edit",
+        "menu": "Courses",
+        "group": "Offerings"
+    },
+    {
+        "label": "Slotwise Courses",
+        "href": "#/swc",
+        "perm": "offerings.view",
+        "menu": "Courses",
+        "group": "Offerings"
+    },
+    {
+        "label": "Courses Available For Offering",
+        "href": "#/cour.find",
+        "perm": "courses.view",
+        "menu": "Courses",
+        "group": "Catalog"
+    },
+    {
+        "label": "Create New Course",
+        "href": "#/cour.detail",
+        "perm": "courses.edit",
+        "menu": "Courses",
+        "group": "Catalog"
+    },
+    {
+        "label": "Bulk Create Courses",
+        "href": "#/courses.add",
+        "perm": "courses.bulk_add",
+        "menu": "Courses",
+        "group": "Catalog"
+    },
+    {
+        "label": "Bulk Enrol in Course",
+        "href": "#/co.bulkenrol",
+        "perm": "enrolments.bulk_enrol",
+        "menu": "Courses",
+        "group": "Enrolment"
+    },
+    {
+        "label": "Upload Grades",
+        "href": "#/grades.upload",
+        "perm": "grades.upload",
+        "menu": "Courses",
+        "group": "Enrolment"
+    },
+    {
+        "label": "View Attendance",
+        "href": "#/att.find",
+        "perm": "attendance.view",
+        "menu": "Courses",
+        "group": "Attendance"
+    },
+    {
+        "label": "Mark Attendance",
+        "href": "#/att.mark",
+        "perm": "attendance.mark",
+        "menu": "Courses",
+        "group": "Attendance"
+    },
+    {
+        "label": "Course Feedback",
+        "href": "#/co.feedback",
+        "perm": "feedback.submit",
+        "menu": "Courses",
+        "group": "Feedback"
+    },
+    {
+        "label": "Create Feedback",
+        "href": "#/create.form",
+        "perm": "feedback.manage_forms",
+        "menu": "Courses",
+        "group": "Feedback"
+    },
+    {
+        "label": "Feedback Stats",
+        "href": "#/feedback.stats",
+        "perm": "feedback.reports",
+        "menu": "Courses",
+        "group": "Feedback"
+    },
+    {
+        "label": "Students with Pending Feedback",
+        "href": "#/feedback.pending",
+        "perm": "feedback.reports",
+        "menu": "Courses",
+        "group": "Feedback"
+    },
+    {
+        "label": "Dept Wise Feedback Average",
+        "href": "#/dept.wiseavg",
+        "perm": "feedback.reports",
+        "menu": "Courses",
+        "group": "Feedback"
+    },
+    {
+        "label": "Course Wise Faculty Feedback Score",
+        "href": "#/coursewise.facultyscore",
+        "perm": "feedback.reports",
+        "menu": "Courses",
+        "group": "Feedback"
+    },
+    {
+        "label": "Question Wise Faculty Feedback Score",
+        "href": "#/queswise.facscore",
+        "perm": "feedback.reports",
+        "menu": "Courses",
+        "group": "Feedback"
+    },
+    {
+        "label": "Academic Events",
+        "href": "#/add.dates",
+        "perm": "calendar.view",
+        "menu": "University",
+        "group": "Calendar"
+    },
+    {
+        "label": "Course Slot Timings",
+        "href": "#/edit.slots",
+        "perm": "slots.manage",
+        "menu": "University",
+        "group": "Calendar"
+    },
+    {
+        "label": "Generate Students Credits Data",
+        "href": "#/gcd",
+        "perm": "credits.generate",
+        "menu": "University",
+        "group": "Credits & grading"
+    },
+    {
+        "label": "Grading Scheme",
+        "href": "#/grading",
+        "perm": "settings.manage",
+        "menu": "University",
+        "group": "Credits & grading"
+    },
+    {
+        "label": "Degree Requirements",
+        "href": "#/degree.requirements",
+        "perm": "settings.manage",
+        "menu": "University",
+        "group": "Credits & grading"
+    },
+    {
+        "label": "Lists",
+        "href": "#/lists",
+        "perm": "settings.manage",
+        "menu": "University",
+        "group": "Configuration"
+    },
+    {
+        "label": "Settings",
+        "href": "#/settings",
+        "perm": "settings.manage",
+        "menu": "University",
+        "group": "Configuration"
+    },
+    {
+        "label": "Roles & Permissions",
+        "href": "#/roles",
+        "perm": "permissions.manage",
+        "menu": "University",
+        "group": "Configuration"
+    },
+    {
+        "label": "Bulk Create Courses",
+        "href": "#/courses.add",
+        "perm": "courses.bulk_add",
+        "menu": "University",
+        "group": "Bulk setup"
+    },
+    {
+        "label": "Courses Offered",
+        "href": "#/my.coff",
+        "perm": "offerings.edit:own",
+        "menu": "My Work",
+        "group": "Courses"
+    },
+    {
+        "label": "Courses Created",
+        "href": "#/my.cour",
+        "perm": "courses.edit:own",
+        "menu": "My Work",
+        "group": "Courses"
+    },
+    {
+        "label": "Action Pending",
+        "href": "#/my.actions",
+        "perm": "enrolments.pending_instructor",
+        "menu": "My Work",
+        "group": "Approvals"
+    },
+    {
+        "label": "Pending Tasks",
+        "href": "#/pending.tasks",
+        "perm": "enrolments.pending_advisor",
+        "menu": "My Work",
+        "group": "Approvals"
+    },
+    {
+        "label": "My Advisees",
+        "href": "#/my.advisees",
+        "perm": "instructors.view",
+        "menu": "My Work",
+        "group": "Students"
+    },
+    {
+        "label": "Check Total Credits",
+        "href": "#/credits.earned",
+        "perm": "credits.reports",
+        "menu": "Reports",
+        "group": "Credits"
+    },
+    {
+        "label": "Check Category-wise Credits",
+        "href": "#/credits.check",
+        "perm": "credits.reports",
+        "menu": "Reports",
+        "group": "Credits"
+    },
+    {
+        "label": "Generate Semester Grade",
+        "href": "#/semester.grade",
+        "perm": "grades.reports",
+        "menu": "Reports",
+        "group": "Grades"
+    },
+    {
+        "label": "Course Wise Grade Distribution",
+        "href": "#/grade.dist",
+        "perm": "grades.distribution",
+        "menu": "Reports",
+        "group": "Grades"
+    },
+    {
+        "label": "Generation of CGPA and SGPA report",
+        "href": "#/cgpa.sgpa",
+        "perm": "grades.cgpa_report",
+        "menu": "Reports",
+        "group": "Grades"
+    },
+    {
+        "label": "Check the Submitted Grades",
+        "href": "#/grades.status",
+        "perm": "grades.reports",
+        "menu": "Reports",
+        "group": "Grades"
+    },
+    {
+        "label": "Bulk Download Grade Sheet",
+        "href": "#/gs.bulk",
+        "perm": "grades.reports",
+        "menu": "Reports",
+        "group": "Grades"
+    },
+    {
+        "label": "Transcript",
+        "href": "#/transcript",
+        "perm": "grades.reports",
+        "menu": "Reports",
+        "group": "Grades"
+    },
+    {
+        "label": "Generate Degree Certificate",
+        "href": "#/degree.cert",
+        "perm": "grades.reports",
+        "menu": "Reports",
+        "group": "Grades"
+    },
+    {
+        "label": "Generate Course Enrolments",
+        "href": "#/course.enrolments",
+        "perm": "enrolments.download",
+        "menu": "Reports",
+        "group": "Enrolment & students"
+    },
+    {
+        "label": "Student Strength Degree/Course wise",
+        "href": "#/stu.strength",
+        "perm": "reports.student_strength",
+        "menu": "Reports",
+        "group": "Enrolment & students"
+    },
+    {
+        "label": "Fees Payment Report",
+        "href": "#/fees.report",
+        "perm": "fees.report",
+        "menu": "Reports",
+        "group": "Fees"
+    },
+    {
+        "label": "Fees Payment Record",
+        "href": "#/std.fees",
+        "perm": "fees.view:own",
+        "menu": "Fees"
+    },
+    {
+        "label": "Doctoral Committees",
+        "href": "#/dc.find",
+        "perm": "dc.view",
+        "menu": "PhD",
+        "group": "Committee"
+    },
+    {
+        "label": "Progress Reports",
+        "href": "#/ppr.find",
+        "perm": "ppr.view",
+        "menu": "PhD",
+        "group": "Progress"
+    },
+    {
+        "label": "Student Record",
+        "href": "#/std.detail",
+        "perm": "students.academics:own",
+        "menu": ""
+    }
+]

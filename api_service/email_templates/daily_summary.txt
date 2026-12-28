@@ -1,0 +1,13 @@
+Hello {{name}},
+{% for heading, lines in sections %}
+{{heading}}:
+{% for line in lines -%}
+- {{line}}
+{% endfor -%}
+{% endfor %}
+{% if app_url %}Open AcadStack: {{app_url}}
+
+{% endif %}This summary covers changes up to {{as_of}}. AcadStack sends one only when there is something new or something waits for you.
+
+Thanks,
+AcadStack

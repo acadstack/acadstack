@@ -1,0 +1,10 @@
+Hello,
+
+Your AcadStack sign-in code is: {{code}}
+
+It works once, within {{valid_minutes}} minutes. Do not give it to anyone.
+
+If you did not ask for this code, ignore this email: nobody can sign in without the code.
+
+Thanks,
+AcadStack

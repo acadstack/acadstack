@@ -1,0 +1,16 @@
+{
+    "db_name": "acadstack_test",
+    "db_args": {
+        "user": "acadstack_test",
+        "password": "",
+        "host": "localhost",
+        "port": 5432
+    },
+    "email": {
+        "dryrun": true,
+        "user": "test@example.com",
+        "password": "****",
+        "host": "localhost",
+        "port": 587
+    }
+}

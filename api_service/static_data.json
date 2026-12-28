@@ -1,0 +1,118 @@
+{
+    "CourseStatuses":[
+        {"id": "", "value": "-Select-"},
+        {"id": "DRA", "value": "Draft"},
+        {"id": "APP", "value": "Approved"},
+        {"id": "HAP", "value": "HoD Approval Pending"},
+        {"id": "HAR", "value": "HoD Rejected"},
+        {"id": "CAP", "value": "Council Approval Pending"},
+        {"id": "CAR", "value": "Council Rejected"},
+        {"id": "RET", "value": "Retired"}
+    ],
+    "CourseLevels": [
+        {"id": "UG", "value": "UG"},
+        {"id": "PG", "value": "PG"},
+        {"id": "ALL", "value": "All levels"}
+    ],
+    "OfferingStatuses": [
+        {"id": "", "value": "-Select-"},
+        {"id": "R", "value": "Running"},
+        {"id": "E", "value": "Enrolling"},
+        {"id": "F", "value": "Completed"},
+        {"id": "D", "value": "Declined"},
+        {"id": "P", "value": "Proposed"},
+        {"id": "C", "value": "Canceled"}
+    ],
+    "EnrolTypes": [
+        {"id": "", "value": "-Select-"},
+        {"id": "A", "value": "Audit"},
+        {"id": "C", "value": "Credit"},
+        {"id": "CM", "value": "Credit for Minor"},
+        {"id": "CC", "value": "Credit for Concent."}
+    ],
+    "EnrolStatuses": [
+        {"id": "", "value": "-Select-"},
+        {"id": "IPEN", "value": "Pending Instructor Approval"},
+        {"id": "IREJ", "value": "Instructor Rejected"},
+        {"id": "APEN", "value": "Pending Advisor Approval"},
+        {"id": "AREJ", "value": "Advisor Rejected"},
+        {"id": "ENRO", "value": "Enrolled"},
+        {"id": "DROP", "value": "Dropped by Student"},
+        {"id": "ASREJ", "value": "Academic section Rejected"},
+        {"id": "WDRAW", "value": "Withdrawn by Student"}
+    ],
+    "AttendCodes": [
+        {"id": "", "value": "-Select-"},
+        {"id": "A", "value": "Absent"},
+        {"id": "P", "value": "Present"},
+        {"id": "L", "value": "On Leave"}
+    ],
+    "ClassTypes": [
+        {"id": "L", "value": "Lecture"},
+        {"id": "T", "value": "Tutorial"},
+        {"id": "P", "value": "Lab"}
+    ],
+    "FormTypes": [
+        {"id": "END_SEM_FB", "value": "End-semester feedback"},
+        {"id": "MID_SEM_FB", "value": "Mid-semester feedback"}
+    ],
+    "WorkflowEvents": [
+        {"id": "SESSION", "value": "Academic session", "group": "Session"},
+        {"id": "COURSE_REG", "value": "Course pre-registration", "group": "Registration", "hint": "Students cannot pre-register for courses."},
+        {"id": "ADD_DROP", "value": "Course add/drop", "group": "Registration", "hint": "There is no add/drop window after pre-registration."},
+        {"id": "WITHDRAW", "value": "Course withdrawal", "group": "Registration", "hint": "Students cannot withdraw from courses."},
+        {"id": "CLASSES", "value": "Classes", "group": "Teaching and exams", "hint": "Enrolling offerings do not become Running by themselves."},
+        {"id": "MINOR_EXAM", "value": "Mid sem exams", "group": "Teaching and exams", "hint": "Nothing changes; these dates are only shown."},
+        {"id": "MAJOR_EXAM", "value": "End sem exams", "group": "Teaching and exams", "hint": "Nothing changes; these dates are only shown."},
+        {"id": "FEEDBACK_MID", "value": "Midsem course feedback", "group": "Feedback", "hint": "Students cannot give mid-semester feedback."},
+        {"id": "SHOW_MIDSEM_FB", "value": "Show feedback (midsem)", "group": "Feedback", "hint": "Instructors cannot see their mid-semester feedback."},
+        {"id": "FEEDBACK", "value": "Course feedback", "group": "Feedback", "hint": "Students cannot give end-semester feedback, and results never wait for it."},
+        {"id": "SHOW_ENDSEM_FB", "value": "Show feedback (endsem)", "group": "Feedback", "hint": "Instructors cannot see their end-semester feedback."},
+        {"id": "GRADE_SUB", "value": "Grades submission", "group": "Grades and results", "hint": "Instructors cannot upload grades, and running offerings do not become Completed by themselves."},
+        {"id": "RESULT_DECLARATION", "value": "Result declaration", "group": "Grades and results", "hint": "Students see their grades as soon as they are entered."},
+        {"id": "SESSION_CLOSED", "value": "Session closed", "group": "Session"}
+    ],
+    "DcRoles": [
+        {"id": "ME", "value": "Member"},
+        {"id": "SU", "value": "Supervisor"},
+        {"id": "CO", "value": "Co-Supervisor"},
+        {"id": "CP", "value": "Chairperson"}
+    ],
+    "DcStatuses": [
+        { "value": "Draft", "id": "DRA" },
+        { "value": "Submitted to HoD", "id": "SUB" },
+        { "value": "Forwarded to Dean", "id": "FTD" },
+        { "value": "Returned to Supervisor", "id": "RTS" },
+        { "value": "Approved", "id": "APP" },
+        { "value": "Returned to HoD", "id": "RTH" },
+        { "value": "Deleted", "id": "DEL" }
+    ],
+    "PPRStatuses": [
+        { "value": "Draft", "id": "DRA" },
+        { "value": "Returned to DC Member", "id": "RET" },
+        { "value": "Submitted to DC Chair", "id": "SUB" },
+        { "value": "Approved", "id": "APP" }
+    ],
+    "StudentStatus": [
+        {"id": "REG", "value": "Registered"},
+        {"id": "WTH", "value": "Withdrawan"},
+        {"id": "MDL", "value": "Medical/Semster Break"}
+    ],
+    "SessionKinds": [
+        {"id": "REG", "value": "Regular"},
+        {"id": "ADDITIONAL", "value": "Additional term"},
+        {"id": "SUPPLEMENTARY", "value": "Supplementary exam"}
+    ],
+    "EvalItems": [
+        {"id": "hwa", "value": "Homework/Assignments"},
+        {"id": "qui", "value": "Quizzes"},
+        {"id": "mle", "value": "Mid-sem Lab Exam/Report/Viva"},
+        {"id": "mse", "value": "Mid-Sem Written Exam"},
+        {"id": "ele", "value": "End-sem Lab Exam/Report/Viva"},
+        {"id": "ese", "value": "End-Sem Written Exam"},
+        {"id": "hop", "value": "Hands-on Project"},
+        {"id": "rsp", "value": "Research Project"},
+        {"id": "pre", "value": "Presentation"},
+        {"id": "oth", "value": "Others"}
+    ]
+}

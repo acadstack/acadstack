@@ -1,0 +1,16 @@
+.git
+docs
+pgdata
+uploads
+**/.DS_Store
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+webapp/dist
+api_service/app
+api_service/*.log
+api_service/config_local.json
+api_service/acadstack_upload
+api_service/acadstack_uploads
+frec_service/logs
+frec_service/test

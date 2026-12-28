@@ -1,0 +1,25 @@
+Hello,
+
+
+{%- if events_today %}
+Following academic calendar events are starting/closing today:
+    {% for events_today_items in events_today %}
+            Academic Session : {{events_today_items['acad_session']}} 
+            Event Name: '{{events_today_items['label']}}'
+            Event Date : {{events_today_items['event_value']}}
+    {% endfor %}
+{%- endif %}
+
+{%- if events_tomorrow %}
+Following academic calendar events are starting/closing tomorrow:
+   {% for events_tomorrow_items in events_tomorrow %}
+            Academic Session : {{events_tomorrow_items['acad_session']}} 
+            Event Name: '{{events_tomorrow_items['label']}}'
+            Event Date : {{events_tomorrow_items['event_value']}}   
+    {% endfor %}
+{%- endif %}
+
+Please visit academic calendar in acadstack portal for more details.
+
+Thanks,
+AcadStack
